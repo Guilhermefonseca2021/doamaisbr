@@ -58,6 +58,9 @@ export interface DonationRepository {
   findAttemptByIdempotencyKey(
     idempotencyKey: string,
   ): Promise<{ attempt: DonationAttempt; paymentMethod: Donation["paymentMethod"] } | null>;
+  findAttemptById(
+    id: string,
+  ): Promise<{ attempt: DonationAttempt; paymentMethod: Donation["paymentMethod"] } | null>;
   consumeRateLimit(identityHash: string, limit: number): Promise<boolean>;
   findByGatewayCheckoutId(checkoutId: string): Promise<Donation | null>;
   claimAttempt(input: {
@@ -75,6 +78,8 @@ export interface DonationRepository {
     checkoutId?: string | null;
     checkoutUrl?: string | null;
     paymentId?: string | null;
+    donorName?: string | null;
+    donorEmail?: string | null;
   }): Promise<void>;
   findByGatewayPaymentId(paymentId: string): Promise<Donation | null>;
   create(input: Omit<Donation, "id" | "createdAt">): Promise<Donation>;

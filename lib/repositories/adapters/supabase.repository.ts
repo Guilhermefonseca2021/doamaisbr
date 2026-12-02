@@ -64,6 +64,17 @@ type DonationRow = {
   paid_at: string | null;
 };
 
+type DonationAttemptRow = {
+  id: string;
+  idempotency_key: string;
+  attempt_status: DonationAttemptStatus;
+  payment_status: DonationRow["payment_status"];
+  payment_method: DonationRow["payment_method"];
+  gateway_checkout_id: string | null;
+  gateway_checkout_url: string | null;
+  gateway_payment_id: string | null;
+};
+
 type ProfileRow = {
   id: string;
   name: string | null;
@@ -122,6 +133,18 @@ function mapDonation(row: DonationRow): Donation {
     attemptStatus: row.attempt_status,
     createdAt: row.created_at,
     paidAt: row.paid_at,
+  };
+}
+
+function mapDonationAttempt(row: DonationAttemptRow, claimed = false): DonationAttempt {
+  return {
+    donationId: row.id,
+    claimed,
+    attemptStatus: row.attempt_status,
+    paymentStatus: row.payment_status,
+    checkoutId: row.gateway_checkout_id,
+    checkoutUrl: row.gateway_checkout_url,
+    paymentId: row.gateway_payment_id,
   };
 }
 
@@ -319,7 +342,7 @@ export class SupabaseDonationRepository implements DonationRepository {
 
   async findAttemptByIdempotencyKey(idempotencyKey: string) {
     const { data, error } = await this.client
-      .from("donations")
+      .from("donation_attempts")
       .select("*")
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
@@ -333,18 +356,33 @@ export class SupabaseDonationRepository implements DonationRepository {
     }
     if (!data) return null;
 
-    const row = data as unknown as DonationRow;
+    const row = data as unknown as DonationAttemptRow;
     return {
       paymentMethod: row.payment_method,
-      attempt: {
-        donationId: row.id,
-        claimed: false,
-        attemptStatus: row.attempt_status ?? "READY",
-        paymentStatus: row.payment_status,
-        checkoutId: row.gateway_checkout_id,
-        checkoutUrl: row.gateway_checkout_url ?? null,
-        paymentId: row.gateway_payment_id,
-      },
+      attempt: mapDonationAttempt(row),
+    };
+  }
+
+  async findAttemptById(id: string) {
+    const { data, error } = await this.client
+      .from("donation_attempts")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) {
+      console.error("[donations] Supabase attempt status lookup failed", {
+        stage: "status",
+        operation: "find_attempt_by_id",
+        errorCode: error.code,
+      });
+      throw new Error("Não foi possível consultar a tentativa de doação.");
+    }
+    if (!data) return null;
+
+    const row = data as unknown as DonationAttemptRow;
+    return {
+      paymentMethod: row.payment_method,
+      attempt: mapDonationAttempt(row),
     };
   }
 
@@ -364,8 +402,6 @@ export class SupabaseDonationRepository implements DonationRepository {
       p_idempotency_key: input.idempotencyKey,
       p_request_fingerprint: input.requestFingerprint,
       p_campaign_id: input.campaignId,
-      p_donor_name: input.donorName,
-      p_donor_email: input.donorEmail,
       p_amount: input.amount,
       p_payment_method: input.paymentMethod,
     });
@@ -417,6 +453,8 @@ export class SupabaseDonationRepository implements DonationRepository {
     checkoutId?: string | null;
     checkoutUrl?: string | null;
     paymentId?: string | null;
+    donorName?: string | null;
+    donorEmail?: string | null;
   }) {
     const { error } = await this.client.rpc("finish_donation_attempt", {
       p_donation_id: input.donationId,
@@ -424,6 +462,8 @@ export class SupabaseDonationRepository implements DonationRepository {
       p_checkout_id: input.checkoutId ?? null,
       p_checkout_url: input.checkoutUrl ?? null,
       p_payment_id: input.paymentId ?? null,
+      p_donor_name: input.donorName ?? null,
+      p_donor_email: input.donorEmail ?? null,
     });
     if (error) {
       console.error("[donations] Supabase attempt update failed", {

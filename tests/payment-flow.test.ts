@@ -345,11 +345,49 @@ test("claims payment attempts once and rejects idempotency-key reuse with change
   assert.equal(first.attemptStatus, "CREATING");
   assert.equal(duplicate.claimed, false);
   assert.equal(duplicate.donationId, first.donationId);
+  assert.equal(await donations.findById(first.donationId), null);
 
   await assert.rejects(
     donations.claimAttempt({ ...input, requestFingerprint: "different-fingerprint" }),
     /dados desta tentativa mudaram/,
   );
+
+  await donations.finishAttempt({
+    donationId: first.donationId,
+    attemptStatus: "REJECTED",
+  });
+  assert.equal(await donations.findById(first.donationId), null);
+
+  const retry = await donations.claimAttempt(input);
+  assert.equal(retry.claimed, true);
+  await donations.finishAttempt({
+    donationId: first.donationId,
+    attemptStatus: "READY",
+    paymentId: "pay_ready_test",
+    donorName: input.donorName,
+    donorEmail: input.donorEmail,
+  });
+  const persistedDonation = await donations.findById(first.donationId);
+  assert.equal(persistedDonation?.gatewayPaymentId, "pay_ready_test");
+  assert.equal(persistedDonation?.donorName, input.donorName);
+});
+
+test("creates donation from an accepted webhook that arrives before checkout persistence", async () => {
+  const donations = new InMemoryDonationRepository();
+  const events = new InMemoryPaymentEventRepository();
+  const attempt = await donations.claimAttempt(createAttemptInput(crypto.randomUUID()));
+
+  const result = await events.processAsaasEvent({
+    eventId: "evt-before-persistence",
+    eventType: "PAYMENT_CREATED",
+    paymentId: "pay-before-persistence",
+    externalReference: attempt.donationId,
+  });
+
+  assert.equal(result.processed, true);
+  assert.equal(result.donationId, attempt.donationId);
+  assert.equal((await donations.findById(attempt.donationId))?.gatewayPaymentId, "pay-before-persistence");
+  assert.equal((await donations.findAttemptById(attempt.donationId))?.attempt.attemptStatus, "READY");
 });
 
 test("deduplicates webhook events and prevents stale pending events from downgrading a received payment", async () => {

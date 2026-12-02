@@ -92,6 +92,25 @@ const articles: Article[] = [
 ];
 
 const donations: Donation[] = [];
+type InMemoryDonationAttempt = {
+  idempotencyKey: string;
+  requestFingerprint: string;
+  donationId: string;
+  campaignId: string;
+  donorName: string | null;
+  donorEmail: string | null;
+  amount: number;
+  paymentMethod: Donation["paymentMethod"];
+  attemptStatus: DonationAttemptStatus;
+  paymentStatus: Donation["paymentStatus"];
+  checkoutId: string | null;
+  checkoutUrl: string | null;
+  paymentId: string | null;
+  paidAt: string | null;
+  refundedAmount: number;
+};
+const donationAttemptsByKey = new Map<string, InMemoryDonationAttempt>();
+const donationAttemptsById = new Map<string, InMemoryDonationAttempt>();
 const profiles: Profile[] = [];
 const paymentEvents: Array<{
   id: string;
@@ -102,10 +121,6 @@ const paymentEvents: Array<{
   processedAt: string | null;
   createdAt: string;
 }> = [];
-const donationAttemptFingerprints = new Map<
-  string,
-  { donationId: string; requestFingerprint: string }
->();
 const donationRateLimits = new Map<string, { startedAt: number; count: number }>();
 
 function paymentStatusForEvent(eventType: string): Donation["paymentStatus"] | null {
@@ -221,23 +236,21 @@ export class InMemoryDonationRepository implements DonationRepository {
   async list(options?: Pagination) { return paginate(donations, options); }
   async findById(id: string) { return donations.find((item) => item.id === id) ?? null; }
   async findAttemptByIdempotencyKey(idempotencyKey: string) {
-    const stored = donationAttemptFingerprints.get(idempotencyKey);
-    const donation = stored
-      ? donations.find((item) => item.id === stored.donationId)
-      : undefined;
-    if (!donation) return null;
+    const stored = donationAttemptsByKey.get(idempotencyKey);
+    if (!stored) return null;
 
     return {
-      paymentMethod: donation.paymentMethod,
-      attempt: {
-        donationId: donation.id,
-        claimed: false,
-        attemptStatus: donation.attemptStatus ?? "READY",
-        paymentStatus: donation.paymentStatus,
-        checkoutId: donation.gatewayCheckoutId,
-        checkoutUrl: donation.gatewayCheckoutUrl ?? null,
-        paymentId: donation.gatewayPaymentId,
-      },
+      paymentMethod: stored.paymentMethod,
+      attempt: this.toDonationAttempt(stored, false),
+    };
+  }
+
+  async findAttemptById(id: string) {
+    const stored = donationAttemptsById.get(id);
+    if (!stored) return null;
+    return {
+      paymentMethod: stored.paymentMethod,
+      attempt: this.toDonationAttempt(stored, false),
     };
   }
 
@@ -253,60 +266,38 @@ export class InMemoryDonationRepository implements DonationRepository {
   }
 
   async claimAttempt(input: Parameters<DonationRepository["claimAttempt"]>[0]): Promise<DonationAttempt> {
-    const keyedAttempt = donationAttemptFingerprints.get(input.idempotencyKey);
-    const prior = keyedAttempt
-      ? donations.find((item) => item.id === keyedAttempt.donationId)
-      : undefined;
+    const prior = donationAttemptsByKey.get(input.idempotencyKey);
 
     if (prior) {
-      if (keyedAttempt?.requestFingerprint !== input.requestFingerprint) {
+      if (prior.requestFingerprint !== input.requestFingerprint) {
         throw new Error("Os dados desta tentativa mudaram. Inicie uma nova tentativa.");
       }
 
       const claimed = prior.attemptStatus === "REJECTED";
       if (claimed) prior.attemptStatus = "CREATING";
-      return {
-        donationId: prior.id,
-        claimed,
-        attemptStatus: prior.attemptStatus ?? "READY",
-        paymentStatus: prior.paymentStatus,
-        checkoutId: prior.gatewayCheckoutId,
-        checkoutUrl: prior.gatewayCheckoutUrl ?? null,
-        paymentId: prior.gatewayPaymentId,
-      };
+      return this.toDonationAttempt(prior, claimed);
     }
 
-    const donation: Donation = {
-      id: crypto.randomUUID(),
+    const attempt: InMemoryDonationAttempt = {
+      idempotencyKey: input.idempotencyKey,
+      requestFingerprint: input.requestFingerprint,
+      donationId: crypto.randomUUID(),
       campaignId: input.campaignId,
-      donorName: input.donorName,
-      donorEmail: input.donorEmail,
+      donorName: null,
+      donorEmail: null,
       amount: input.amount,
       paymentMethod: input.paymentMethod,
       paymentStatus: "PENDING",
-      gateway: "ASAAS",
-      gatewayCheckoutId: null,
-      gatewayCheckoutUrl: null,
-      gatewayPaymentId: null,
       attemptStatus: "CREATING",
-      createdAt: new Date().toISOString(),
-      paidAt: null,
-    };
-    donations.push(donation);
-    donationAttemptFingerprints.set(input.idempotencyKey, {
-      donationId: donation.id,
-      requestFingerprint: input.requestFingerprint,
-    });
-
-    return {
-      donationId: donation.id,
-      claimed: true,
-      attemptStatus: "CREATING",
-      paymentStatus: donation.paymentStatus,
       checkoutId: null,
       checkoutUrl: null,
       paymentId: null,
+      paidAt: null,
+      refundedAmount: 0,
     };
+    donationAttemptsByKey.set(input.idempotencyKey, attempt);
+    donationAttemptsById.set(attempt.donationId, attempt);
+    return this.toDonationAttempt(attempt, true);
   }
 
   async finishAttempt(input: {
@@ -315,13 +306,69 @@ export class InMemoryDonationRepository implements DonationRepository {
     checkoutId?: string | null;
     checkoutUrl?: string | null;
     paymentId?: string | null;
+    donorName?: string | null;
+    donorEmail?: string | null;
   }) {
-    const donation = donations.find((item) => item.id === input.donationId);
-    if (!donation) throw new Error("Doação não encontrada.");
-    donation.attemptStatus = input.attemptStatus;
-    donation.gatewayCheckoutId = input.checkoutId ?? donation.gatewayCheckoutId;
-    donation.gatewayCheckoutUrl = input.checkoutUrl ?? donation.gatewayCheckoutUrl;
-    donation.gatewayPaymentId = input.paymentId ?? donation.gatewayPaymentId;
+    const attempt = donationAttemptsById.get(input.donationId);
+    if (!attempt) throw new Error("Tentativa de doação não encontrada.");
+    attempt.attemptStatus = input.attemptStatus;
+    attempt.checkoutId = input.checkoutId ?? attempt.checkoutId;
+    attempt.checkoutUrl = input.checkoutUrl ?? attempt.checkoutUrl;
+    attempt.paymentId = input.paymentId ?? attempt.paymentId;
+
+    if (input.attemptStatus === "READY") {
+      attempt.donorName = input.donorName ?? attempt.donorName;
+      attempt.donorEmail = input.donorEmail ?? attempt.donorEmail;
+      this.ensureDonation(attempt);
+    }
+  }
+
+  private toDonationAttempt(
+    attempt: InMemoryDonationAttempt,
+    claimed: boolean,
+  ): DonationAttempt {
+    return {
+      donationId: attempt.donationId,
+      claimed,
+      attemptStatus: attempt.attemptStatus,
+      paymentStatus: attempt.paymentStatus,
+      checkoutId: attempt.checkoutId,
+      checkoutUrl: attempt.checkoutUrl,
+      paymentId: attempt.paymentId,
+    };
+  }
+
+  private ensureDonation(attempt: InMemoryDonationAttempt) {
+    const existing = donations.find((item) => item.id === attempt.donationId);
+    if (existing) {
+      existing.attemptStatus = "READY";
+      existing.gatewayCheckoutId = attempt.checkoutId;
+      existing.gatewayCheckoutUrl = attempt.checkoutUrl;
+      existing.gatewayPaymentId = attempt.paymentId;
+      existing.donorName = attempt.donorName;
+      existing.donorEmail = attempt.donorEmail;
+      return existing;
+    }
+
+    const donation: Donation = {
+      id: attempt.donationId,
+      campaignId: attempt.campaignId,
+      donorName: attempt.donorName,
+      donorEmail: attempt.donorEmail,
+      amount: attempt.amount,
+      refundedAmount: attempt.refundedAmount,
+      paymentMethod: attempt.paymentMethod,
+      paymentStatus: attempt.paymentStatus,
+      gateway: "ASAAS",
+      gatewayCheckoutId: attempt.checkoutId,
+      gatewayCheckoutUrl: attempt.checkoutUrl,
+      gatewayPaymentId: attempt.paymentId,
+      attemptStatus: "READY",
+      createdAt: new Date().toISOString(),
+      paidAt: attempt.paidAt,
+    };
+    donations.push(donation);
+    return donation;
   }
 
   async create(input: Omit<Donation, "id" | "createdAt">) {
@@ -379,22 +426,60 @@ export class InMemoryPaymentEventRepository implements PaymentEventRepository {
     );
     if (duplicate) return { duplicate: true, processed: true, donationId: null };
 
-    const donation = donations.find((item) =>
+    let donation = donations.find((item) =>
       item.id === input.externalReference ||
       item.gatewayCheckoutId === input.checkoutId ||
       item.gatewayPaymentId === input.paymentId
+    );
+    const attempt = [...donationAttemptsById.values()].find((item) =>
+      item.donationId === input.externalReference ||
+      item.checkoutId === input.checkoutId ||
+      item.paymentId === input.paymentId
     );
     const nextStatus = paymentStatusForEvent(input.eventType);
     const refundAmount = input.refundedAmount;
     const validPartialRefund = nextStatus !== "PARTIALLY_REFUNDED" ||
       (typeof refundAmount === "number" && Number.isFinite(refundAmount) && refundAmount > 0);
     const effectiveStatus = nextStatus === "PARTIALLY_REFUNDED" &&
-      donation &&
+      (donation || attempt) &&
       typeof refundAmount === "number" &&
-      refundAmount >= donation.amount
+      refundAmount >= (donation?.amount ?? attempt?.amount ?? 0)
       ? "REFUNDED"
       : nextStatus;
-    const processed = Boolean(donation && effectiveStatus && validPartialRefund);
+    const processed = Boolean((donation || attempt) && effectiveStatus && validPartialRefund);
+
+    if (!donation && attempt && effectiveStatus && validPartialRefund) {
+      attempt.attemptStatus = "READY";
+      attempt.checkoutId = input.checkoutId ?? attempt.checkoutId;
+      attempt.paymentId = input.paymentId ?? attempt.paymentId;
+      attempt.paymentStatus = transitionPaymentStatus(attempt.paymentStatus, effectiveStatus);
+      if (nextStatus === "PARTIALLY_REFUNDED" && typeof refundAmount === "number") {
+        attempt.refundedAmount = Math.min(attempt.amount, Math.max(attempt.refundedAmount, refundAmount));
+      } else if (effectiveStatus === "REFUNDED") {
+        attempt.refundedAmount = attempt.amount;
+      }
+      if (effectiveStatus === "CONFIRMED" || effectiveStatus === "RECEIVED") {
+        attempt.paidAt ??= new Date().toISOString();
+      }
+      donation = {
+        id: attempt.donationId,
+        campaignId: attempt.campaignId,
+        donorName: attempt.donorName,
+        donorEmail: attempt.donorEmail,
+        amount: attempt.amount,
+        refundedAmount: attempt.refundedAmount,
+        paymentMethod: attempt.paymentMethod,
+        paymentStatus: attempt.paymentStatus,
+        gateway: "ASAAS",
+        gatewayCheckoutId: attempt.checkoutId,
+        gatewayCheckoutUrl: attempt.checkoutUrl,
+        gatewayPaymentId: attempt.paymentId,
+        attemptStatus: "READY",
+        createdAt: new Date().toISOString(),
+        paidAt: attempt.paidAt,
+      };
+      donations.push(donation);
+    }
 
     paymentEvents.push({
       id: crypto.randomUUID(),
@@ -420,6 +505,15 @@ export class InMemoryPaymentEventRepository implements PaymentEventRepository {
       }
       if (effectiveStatus === "CONFIRMED" || effectiveStatus === "RECEIVED") {
         donation.paidAt ??= new Date().toISOString();
+      }
+      const matchedAttempt = attempt ?? donationAttemptsById.get(donation.id);
+      if (matchedAttempt) {
+        matchedAttempt.attemptStatus = "READY";
+        matchedAttempt.paymentStatus = donation.paymentStatus;
+        matchedAttempt.checkoutId = donation.gatewayCheckoutId;
+        matchedAttempt.paymentId = donation.gatewayPaymentId;
+        matchedAttempt.paidAt = donation.paidAt;
+        matchedAttempt.refundedAmount = donation.refundedAmount ?? 0;
       }
     }
 

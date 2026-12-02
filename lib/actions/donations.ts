@@ -91,7 +91,7 @@ async function getReadyResult(
   if (paymentMethod === "CREDIT_CARD") {
     if (!attempt.checkoutUrl) {
       return failure(
-        "A tentativa está registrada, mas o link de pagamento ainda não está disponível. Aguarde e tente novamente.",
+        "O Asaas aceitou a tentativa, mas o link do checkout ainda não está disponível. Aguarde e tente novamente.",
         { donationId: attempt.donationId, attemptStatus: attempt.attemptStatus, method: paymentMethod },
       );
     }
@@ -116,7 +116,7 @@ async function getReadyResult(
 
   if (!attempt.paymentId) {
     return failure(
-      "A tentativa está registrada, mas a cobrança Pix ainda está sendo confirmada. Não faça outra doação agora.",
+      "O Asaas aceitou a tentativa, mas a cobrança Pix ainda está sendo confirmada. Não faça outra doação agora.",
       { donationId: attempt.donationId, attemptStatus: attempt.attemptStatus, method: paymentMethod },
     );
   }
@@ -282,6 +282,8 @@ export async function createDonationAndCheckout(
         donationId: attempt.donationId,
         attemptStatus: "READY",
         paymentId: payment.id,
+        donorName: validatedInput.paymentMethod === "PIX" ? validatedInput.donorName : null,
+        donorEmail: validatedInput.paymentMethod === "PIX" ? validatedInput.donorEmail : null,
       });
 
       const pixAttempt: DonationAttempt = {
@@ -347,6 +349,8 @@ export async function createDonationAndCheckout(
       attemptStatus: "READY",
       checkoutId: checkout.id,
       checkoutUrl: checkout.checkoutUrl,
+      donorName: null,
+      donorEmail: null,
     });
 
     revalidatePath(`/campanhas/${campaign.slug}`);

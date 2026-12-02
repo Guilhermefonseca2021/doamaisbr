@@ -14,6 +14,17 @@ export async function GET(
   }
 
   try {
+    const storedAttempt = await repositories.donations.findAttemptById(id);
+    if (storedAttempt) {
+      return NextResponse.json(
+        {
+          paymentStatus: storedAttempt.attempt.paymentStatus,
+          attemptStatus: storedAttempt.attempt.attemptStatus,
+        },
+        { headers: { "Cache-Control": "no-store, max-age=0" } },
+      );
+    }
+
     const donation = await repositories.donations.findById(id);
     if (!donation) {
       return NextResponse.json({ error: "Tentativa não encontrada." }, { status: 404 });

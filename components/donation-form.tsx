@@ -205,12 +205,12 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
     };
   }, [activeDonationId, shouldPollStatus]);
 
-  function rotateAttemptKey() {
+  function rotateAttemptKey(clearError = true) {
     if (!attemptKey) return;
     const nextKey = crypto.randomUUID();
     setAttemptKey(nextKey);
     sessionStorage.setItem(keyStorageName, nextKey);
-    setServerError(null);
+    if (clearError) setServerError(null);
   }
 
   function handleActionResult(result: Awaited<ReturnType<typeof donate>>) {
@@ -233,7 +233,7 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
         };
         setActiveAttempt(pending);
       }
-      if (result.attemptStatus === "REJECTED") rotateAttemptKey();
+      if (result.attemptStatus === "REJECTED") rotateAttemptKey(false);
       return;
     }
 
@@ -265,8 +265,14 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
     setServerError(null);
     formData.set("idempotencyKey", attemptKey);
     startTransition(async () => {
-      const result = await donate(formData);
-      handleActionResult(result);
+      try {
+        const result = await donate(formData);
+        handleActionResult(result);
+      } catch {
+        setServerError(
+          "Não foi possível confirmar a resposta do pagamento. Sua tentativa foi mantida; tente novamente sem iniciar uma nova doação.",
+        );
+      }
     });
   }
 
@@ -274,12 +280,18 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
     if (!attemptKey) return;
     setServerError(null);
     startTransition(async () => {
-      const result = await resumeDonationAttempt(attemptKey);
-      if (!result) {
-        setServerError("Não encontramos uma tentativa salva para continuar.");
-        return;
+      try {
+        const result = await resumeDonationAttempt(attemptKey);
+        if (!result) {
+          setServerError("Não encontramos uma tentativa salva para continuar.");
+          return;
+        }
+        handleActionResult(result);
+      } catch {
+        setServerError(
+          "Não foi possível consultar o Asaas agora. Aguarde e tente continuar esta mesma tentativa.",
+        );
       }
-      handleActionResult(result);
     });
   }
 
@@ -337,6 +349,7 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
 
         {activeAttempt.method === "PIX" && activeAttempt.pix && !paymentCompleted && (
           <div className="flex flex-col items-center gap-4 rounded-xl bg-[#f7f8f5] p-5">
+            <h3 className="text-center text-lg font-bold text-[#18332c]">Pix copia e cola</h3>
             <Image
               src={`data:image/png;base64,${activeAttempt.pix.encodedImage}`}
               alt="QR Code Pix para pagar a doação"
@@ -351,7 +364,8 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
             <button
               type="button"
               onClick={copyPixCode}
-              className="rounded-full bg-[#18332c] px-5 py-3 font-bold text-white"
+              aria-live="polite"
+              className="min-h-12 w-full rounded-full bg-[#18332c] px-5 py-3 font-bold text-white hover:bg-[#25483f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:w-auto"
             >
               {copied ? "Código copiado" : "Copiar código Pix"}
             </button>
@@ -359,7 +373,8 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
               readOnly
               aria-label="Código Pix copia e cola"
               value={activeAttempt.pix.payload}
-              className="min-h-24 w-full rounded-lg border border-emerald-950/15 p-3 text-xs"
+              onFocus={(event) => event.currentTarget.select()}
+              className="min-h-28 w-full select-all break-all rounded-lg border-2 border-emerald-700 bg-white p-3 font-mono text-sm leading-6 text-[#18332c] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-emerald-700"
             />
             {activeAttempt.pix.expirationDate && (
               <p className="text-xs text-[#60716b]">
@@ -378,6 +393,20 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
             Continuar para o checkout seguro
           </button>
         )}
+
+        {activeAttempt.method === "CREDIT_CARD" &&
+          !activeAttempt.checkoutUrl &&
+          activeAttempt.attemptStatus === "READY" &&
+          !paymentCompleted && (
+            <button
+              type="button"
+              onClick={continueAttempt}
+              disabled={isPending}
+              className="w-full rounded-full border border-emerald-950/20 px-6 py-3 font-bold text-[#18332c] disabled:opacity-60"
+            >
+              {isPending ? "Verificando checkout..." : "Verificar e abrir checkout do Asaas"}
+            </button>
+          )}
 
         {activeAttempt.attemptStatus !== "READY" && !paymentConfirmed && (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -627,7 +656,7 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
         </div>
 
         {serverError && (
-          <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <div role="alert" aria-live="assertive" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {serverError}
           </div>
         )}
