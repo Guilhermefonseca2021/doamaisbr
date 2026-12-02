@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Doe Mais
 
-## Getting Started
+Plataforma de doações construída com Next.js e TypeScript.
 
-First, run the development server:
+## Arquitetura de persistência
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+A aplicação usa arquitetura de portas e adapters. Os componentes dependem de interfaces, não do Supabase.
+
+- `types/domain.ts`: entidades independentes de banco.
+- `lib/repositories/contracts.ts`: interfaces dos repositórios.
+- `lib/repositories/adapters/`: implementações concretas.
+- `lib/services/`: regras de negócio.
+- `lib/repositories/index.ts`: seleção da implementação ativa.
+
+### Usar dados provisórios
+
+```text
+PERSISTENCE_PROVIDER=memory
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Usar Supabase
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Preencha as variáveis do `.env.local` e selecione:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```text
+PERSISTENCE_PROVIDER=supabase
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+```
 
-## Learn More
+As migrations estão em `supabase/migrations/`.
 
-To learn more about Next.js, take a look at the following resources:
+### Trocar o banco
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Crie um adapter em `lib/repositories/adapters/`.
+2. Implemente `CampaignRepository`, `ArticleRepository`, `DonationRepository` e `ProfileRepository`.
+3. Registre o adapter em `lib/repositories/index.ts`.
+4. Defina um novo valor para `PERSISTENCE_PROVIDER`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Essa mudança não exige alterar componentes ou páginas.

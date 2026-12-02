@@ -1,0 +1,12 @@
+{
+  "chat.checkpoints.showFileChanges": true,
+  "chat.agentsControl.enabled": "badge",
+  "chat.editing.explainChanges.enabled": true,
+  "chat.unifiedAgentsBar.enabled": true,
+  "chat.tools.terminal.outputDeltas": true,
+  "chat.mcp.discovery.enabled": {
+    "windsurf": true,
+    "cursor-global": true
+  },
+  "inlineChat.notebookAgent": true
+}

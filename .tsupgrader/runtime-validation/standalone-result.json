@@ -1,0 +1,150 @@
+{
+  "planHash": "a7eed12424610941ad734001043fd9db457214d7beb07c3f74c88113bd8193ea",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-02T15:34:22.2643376Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E doacoesprojeto@0.1.0 test\r\n\u003E tsx --test tests/payment-flow.test.ts\r\n\r\n[donations] Supabase attempt update failed {\r\n  attemptId: \u0027df3c4c33-8fb5-4812-8ef7-517936144698\u0027,\r\n  stage: \u0027persist_attempt\u0027,\r\n  operation: \u0027finish_donation_attempt\u0027,\r\n  errorCode: undefined\r\n}\r\n\u2714 validates Pix and card donations and rejects invalid CPF, email, amount, and missing consent (20.3521ms)\r\n\u2714 does not submit donor identity fields with card checkout form data (47.8037ms)\r\n\u2714 accepts the seeded in-memory campaign IDs for donation requests (1.2798ms)\r\n\u2714 normalizes CPF/CNPJ for Asaas and reuses only a matching customer (10.7785ms)\r\n\u2714 creates a Pix payment and retrieves its QR code using the official API endpoints (66.3311ms)\r\n\u2714 reads only completed refund amounts from the authoritative Asaas payment response (13.9627ms)\r\n\u2714 creates a card checkout with an external donation reference (12.5232ms)\r\n\u2714 preserves sanitized Asaas rejection details in the error and structured log (3.8348ms)\r\n\u2714 treats Asaas outages and timeouts as uncertain outcomes (2.0489ms)\r\n\u2714 claims payment attempts once and rejects idempotency-key reuse with changed data (0.8754ms)\r\n\u2714 deduplicates webhook events and prevents stale pending events from downgrading a received payment (1.1132ms)\r\n\u2714 tracks partial refunds and ignores stale payment events after a partial refund (0.5338ms)\r\n\u2714 enforces in-memory rate limits and surfaces Supabase attempt-update failures (2.7435ms)\r\n\u2139 tests 13\r\n\u2139 suites 0\r\n\u2139 pass 13\r\n\u2139 fail 0\r\n\u2139 cancelled 0\r\n\u2139 skipped 0\r\n\u2139 todo 0\r\n\u2139 duration_ms 1712.162\r\n",
+        "durationMs": 4786,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "tsc-no-emit",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "",
+        "durationMs": 8678
+      },
+      {
+        "name": "lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E doacoesprojeto@0.1.0 lint\r\n\u003E eslint --ignore-pattern .tsupgrader/**\r\n\r\n\r\nC:\\Users\\Acer\\code\\doacoesprojeto\\app\\campanhas\\[slug]\\page.tsx\r\n  37:17  warning  Using \u0060\u003Cimg\u003E\u0060 could result in slower LCP and higher bandwidth. Consider using \u0060\u003CImage /\u003E\u0060 from \u0060next/image\u0060 or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element\r\n\r\nC:\\Users\\Acer\\code\\doacoesprojeto\\components\\admin\\article-form.tsx\r\n  168:13  warning  Using \u0060\u003Cimg\u003E\u0060 could result in slower LCP and higher bandwidth. Consider using \u0060\u003CImage /\u003E\u0060 from \u0060next/image\u0060 or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element\r\n\r\nC:\\Users\\Acer\\code\\doacoesprojeto\\components\\admin\\campaign-form.tsx\r\n  154:13  warning  Using \u0060\u003Cimg\u003E\u0060 could result in slower LCP and higher bandwidth. Consider using \u0060\u003CImage /\u003E\u0060 from \u0060next/image\u0060 or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element\r\n\r\nC:\\Users\\Acer\\code\\doacoesprojeto\\components\\campaign-card.tsx\r\n  12:11  warning  Using \u0060\u003Cimg\u003E\u0060 could result in slower LCP and higher bandwidth. Consider using \u0060\u003CImage /\u003E\u0060 from \u0060next/image\u0060 or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element\r\n\r\n\u2716 4 problems (0 errors, 4 warnings)\r\n\r\n",
+        "durationMs": 11224
+      },
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E doacoesprojeto@0.1.0 build\r\n\u003E next build\r\n\r\n\u25B2 Next.js 16.4.6 (Turbopack)\r\n- Environments: .env\r\n\u26A0 Warning: Next.js ignored package-lock.json in C:\\Users\\Acer because it is outside the current Git repository (C:\\Users\\Acer\\code\\doacoesprojeto).\r\n To use this directory, set \u0060turbopack.root\u0060 in your Next.js config.\r\n\r\n\u2713 Running next.config.ts took 185ms\r\n- Experiments (use with caution):\r\n  \u00B7 serverActions\r\n\r\n  Creating an optimized production build ...\r\n\u2713 Compiled successfully in 8.6s\r\n  Running TypeScript ...\r\n  Finished TypeScript in 8.6s ...\r\n  Collecting page data using 3 workers ...\r\n  Generating static pages using 3 workers (0/15) ...\r\n  Generating static pages using 3 workers (3/15) \r\n  Generating static pages using 3 workers (7/15) \r\n  Generating static pages using 3 workers (11/15) \r\n\u2713 Generating static pages using 3 workers (15/15) in 1402ms\r\n  Finalizing page optimization ...\r\n\r\nRoute (app)\r\n\u250C \u0192 /\r\n\u251C \u25CB /_not-found\r\n\u251C \u0192 /admin\r\n\u251C \u0192 /admin/artigos\r\n\u251C \u0192 /admin/artigos/[id]\r\n\u251C \u25CB /admin/artigos/novo\r\n\u251C \u0192 /admin/campanhas\r\n\u251C \u0192 /admin/campanhas/[id]\r\n\u251C \u25CB /admin/campanhas/novo\r\n\u251C \u0192 /admin/doacoes\r\n\u251C \u0192 /api/auth/signout\r\n\u251C \u0192 /api/donations/[id]/status\r\n\u251C \u0192 /api/webhooks/asaas\r\n\u251C \u0192 /artigos\r\n\u251C \u0192 /artigos/[slug]\r\n\u251C \u0192 /auth/callback\r\n\u251C \u0192 /campanhas\r\n\u251C \u0192 /campanhas/[slug]\r\n\u251C \u0192 /campanhas/[slug]/doar\r\n\u251C \u0192 /campanhas/[slug]/sucesso\r\n\u251C \u25CB /contato\r\n\u251C \u25CB /login\r\n\u251C \u25CB /privacidade\r\n\u251C \u25CB /robots.txt\r\n\u251C \u25CB /sitemap.xml\r\n\u251C \u25CB /sobre\r\n\u2514 \u25CB /termos\r\n\r\n\r\n\u0192 Proxy (Middleware)\r\n\r\n\u25CB  (Static)   prerendered as static content\r\n\u0192  (Dynamic)  server-rendered on demand\r\n\r\n",
+        "durationMs": 25843
+      },
+      {
+        "name": "donation-page-responds",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 404\n\u003C!DOCTYPE html\u003E\u003Chtml id=\u0022__next_error__\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_0fb9-gqu7_t97._.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/1daa_next_dist_compiled_react-dom_cjs_react-dom-client_development_0mp0cp_t-ezj9.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/1q96_modules_next_dist_compiled_react-dom_cjs_react-dom_development_1sqry0_53krp4.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-dom_0grqycjrj6mju._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-server-dom-turbopack_164kp-67asdr9._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_next-devtools_index_090k2jmam7qwg.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_1amofcmz--cdp._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_1165-soo5tfpf._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_05y3oi5z9mc_3._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_%40swc_helpers_cjs_1r9vbqwj2323d._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_1anvha4rlo79g._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-_11q0wbt2n0d9y._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cmeta name=\u0022robots\u0022 content=\u0022noindex\u0022/\u003E\u003Cmeta name=\u0022next-error\u0022 content=\u0022not-found\u0022/\u003E\u003Ctitle\u003EDoe Mais\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Plataforma brasileira de doa\u00E7\u00F5es para apoiar causas reais.\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico?favicon.117ezoe8m31dk.ico\u0022 sizes=\u002248x48\u0022 type=\u0022image/x-icon\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_build_polyfills_polyfill-nomodule.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003Ctemplate data-next-error-message=\u0022NEXT_HTTP_ERROR_FALLBACK;404\u0022 data-next-error-digest=\u0022NEXT_HTTP_ERROR_FALLBACK;404\u0022 data-next-error-stack=\u0022Error: NEXT_HTTP_ERROR_FALLBACK;404\n    at DonatePage (about://React/Server/C:%5CUsers%5CAcer%5Ccode%5Cdoacoesprojeto%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__0lrgmq9glrvou._.js?163:35:218)\n    at resolveErrorDev (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:2:417548)\n    at processFullStringRow (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:2:438490)\n    at C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:2:444645\n    at processBinaryChunk (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:2:444728)\n    at Readable.\u0026lt;anonymous\u0026gt; (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:2:456208)\n    at Readable.emit (node:events:509:28)\n    at addChunk (node:internal/streams/readable:563:12)\n    at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n    at Readable.push (node:internal/streams/readable:394:5)\n    at Object.onChunk (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:52:64972)\n    at PassThrough.\u0026lt;anonymous\u0026gt; (C:\\Users\\Acer\\code\\doacoesprojeto\\node_modules\\next\\dist\\compiled\\next-server\\app-page-turbo.runtime.dev.js:52:63906)\n    at PassThrough.emit (node:events:509:28)\n    at addChunk (node:internal/streams/readable:563:12)\n    at readableAddChunkPushByteMode (node:internal/streams/readable:514:3)\n    at Readable.push (node:internal/streams/readable:394:5)\n    at node:internal/streams/transform:178:12\n    at PassThrough._transform (node:internal/streams/passthrough:46:3)\n    at Transform._write (node:internal/streams/transform:171:8)\n    at writeOrBuffer (node:internal/streams/writable:570:12)\n    at _write (node:internal/streams/writable:499\n\u2026[truncated]",
+        "durationMs": 1505
+      }
+    ],
+    "executions": [
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\Acer\\code\\doacoesprojeto",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tsc-no-emit",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npx.CMD",
+        "args": [
+          "tsc",
+          "--noEmit"
+        ],
+        "cwd": "C:\\Users\\Acer\\code\\doacoesprojeto",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "lint",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "lint",
+          "--",
+          "--ignore-pattern",
+          ".tsupgrader/**"
+        ],
+        "cwd": "C:\\Users\\Acer\\code\\doacoesprojeto",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\Acer\\code\\doacoesprojeto",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "donation-page-responds",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "C:\\Users\\Acer\\code\\doacoesprojeto",
+        "env": {
+          "PERSISTENCE_PROVIDER": "memory"
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}
