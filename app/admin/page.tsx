@@ -1,27 +1,16 @@
 import type { Metadata } from "next";
-import { CampaignService } from "@/lib/services/campaign-service";
 import { repositories } from "@/lib/repositories";
 
 export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const campaignService = new CampaignService(repositories.campaigns);
-  const donations = await repositories.donations.list();
-
-  const campaigns = await campaignService.listPublished();
-  const allCampaigns = await repositories.campaigns.list();
-
-  const totalRaised = donations
-    .filter((d) => d.paymentStatus === "CONFIRMED" || d.paymentStatus === "RECEIVED")
-    .reduce((acc, d) => acc + Number(d.amount), 0);
-  const pendingDonations = donations.filter((d) => d.paymentStatus === "PENDING").length;
-  const confirmedDonations = donations.filter(
-    (d) => d.paymentStatus === "CONFIRMED" || d.paymentStatus === "RECEIVED"
-  ).length;
-  const publishedCampaigns = allCampaigns.filter((c) => c.status === "PUBLISHED").length;
-
-  const lastDonations = donations.slice(0, 5);
+  const [donationSummary, lastDonations, campaigns, publishedCampaigns] = await Promise.all([
+    repositories.donations.getAdminSummary(),
+    repositories.donations.list({ limit: 5 }),
+    repositories.campaigns.list({ status: "PUBLISHED", limit: 5 }),
+    repositories.campaigns.countByStatus("PUBLISHED"),
+  ]);
 
   return (
     <div className="p-6 lg:p-10">
@@ -32,9 +21,9 @@ export default async function AdminPage() {
       <div className="p-6 lg:p-10">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Total arrecadado", new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalRaised)],
-            ["Doações confirmadas", confirmedDonations],
-            ["Pendentes", pendingDonations],
+            ["Total arrecadado", new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(donationSummary.totalRaised)],
+            ["Doações confirmadas", donationSummary.confirmedCount],
+            ["Pendentes", donationSummary.pendingCount],
             ["Campanhas publicadas", publishedCampaigns],
           ].map(([label, value]) => (
             <div key={label} className="rounded-2xl border border-emerald-950/10 bg-white p-5 shadow-sm">
@@ -67,7 +56,7 @@ export default async function AdminPage() {
                     lastDonations.map((d) => (
                       <tr key={d.id} className="hover:bg-[#f7f8f5] transition">
                         <td className="py-3 font-medium text-[#18332c]">{d.donorName ?? "Não informado"}</td>
-                        <td className="py-3 text-[#60716b]">{d.campaignId}</td>
+                        <td className="py-3 text-[#60716b]">{d.campaignId ?? "Campanha removida"}</td>
                         <td className="py-3 font-medium text-[#18332c]">
                           {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(d.amount)}
                         </td>
@@ -96,7 +85,7 @@ export default async function AdminPage() {
           <section className="rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-[#18332c] mb-4">Campanhas recentes</h2>
             <div className="space-y-3">
-              {campaigns.slice(0, 5).map((c) => (
+              {campaigns.map((c) => (
                 <div key={c.id} className="flex items-center gap-4 p-3 rounded-lg hover:bg-[#f7f8f5] transition cursor-pointer group">
                   <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center">
                     <span className="text-xs font-bold text-emerald-700">{c.title.charAt(0)}</span>

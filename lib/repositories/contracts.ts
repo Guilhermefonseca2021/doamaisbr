@@ -19,14 +19,38 @@ export type DonationAttempt = {
   paymentId: string | null;
 };
 
+export type CampaignDeletionPayment = {
+  donationId: string;
+  paymentStatus: PaymentStatus;
+  attemptStatus: DonationAttemptStatus | null;
+  checkoutId: string | null;
+  paymentId: string | null;
+};
+
 export type Pagination = {
   limit?: number;
   offset?: number;
 };
 
+export type DonationHistoryCursor = {
+  createdAt: string;
+  id: string;
+};
+
+export type DonationHistoryPage = {
+  donations: Donation[];
+  hasMore: boolean;
+};
+
+export type DonationAdminSummary = {
+  totalRaised: number;
+  confirmedCount: number;
+  pendingCount: number;
+};
+
 export type CampaignCreateInput = Omit<
   Campaign,
-  "id" | "raisedAmount" | "createdAt" | "updatedAt"
+  "id" | "netRaisedAmount" | "createdAt" | "updatedAt"
 >;
 
 export type CampaignUpdateInput = Partial<CampaignCreateInput>;
@@ -36,11 +60,12 @@ export type ArticleUpdateInput = Partial<ArticleCreateInput>;
 
 export interface CampaignRepository {
   list(options?: Pagination & { status?: PublicationStatus }): Promise<Campaign[]>;
+  countByStatus(status: PublicationStatus): Promise<number>;
   findBySlug(slug: string): Promise<Campaign | null>;
   findById(id: string): Promise<Campaign | null>;
   create(input: CampaignCreateInput): Promise<Campaign>;
   update(id: string, input: CampaignUpdateInput): Promise<Campaign>;
-  delete(id: string): Promise<void>;
+  delete(id: string, closedPaymentIds?: string[]): Promise<void>;
 }
 
 export interface ArticleRepository {
@@ -54,6 +79,14 @@ export interface ArticleRepository {
 
 export interface DonationRepository {
   list(options?: Pagination): Promise<Donation[]>;
+  listHistoryPage(input: {
+    limit: number;
+    cursor?: DonationHistoryCursor | null;
+    direction?: "next" | "previous";
+  }): Promise<DonationHistoryPage>;
+  getAdminSummary(): Promise<DonationAdminSummary>;
+  findCampaignDeletionPayments(campaignId: string): Promise<CampaignDeletionPayment[]>;
+  confirmCampaignPaymentCancellation(donationId: string): Promise<void>;
   findById(id: string): Promise<Donation | null>;
   findAttemptByIdempotencyKey(
     idempotencyKey: string,
@@ -89,6 +122,8 @@ export interface DonationRepository {
     paidAt: string | null,
   ): Promise<Donation>;
   updateCheckoutId(id: string, checkoutId: string): Promise<void>;
+  deletePendingByCampaignId(campaignId: string): Promise<void>;
+  deleteByCampaignId(campaignId: string): Promise<void>;
 }
 
 export interface ProfileRepository {

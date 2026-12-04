@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -33,14 +34,15 @@ export default async function Home() {
                 </Link>
               </div>
             </div>
-            <div className="relative min-h-96 overflow-hidden rounded-[2rem] bg-[#cbdcca] shadow-2xl">
-              <div className="absolute inset-0 grid place-items-center p-10 text-center">
-                <div>
-                  <div className="mx-auto mb-5 h-24 w-24 rounded-full bg-[#efb35f]/90" />
-                  <p className="text-xl font-semibold text-[#18332c]">Imagem de campanha provisória</p>
-                  <p className="mt-2 text-sm text-[#4d645d]">Substituída pelo conteúdo cadastrado no painel.</p>
-                </div>
-              </div>
+            <div className="relative aspect-[3/2] overflow-hidden rounded-[2rem] bg-[#cbdcca] shadow-2xl">
+              <Image
+                src="/hero-solidariedade.png"
+                alt="Crianças sorrindo em uma campanha solidária, com a mensagem Faça o bem. Transforme vidas."
+                fill
+                preload
+                sizes="(min-width: 1280px) 530px, (min-width: 1024px) 45vw, 100vw"
+                className="object-cover"
+              />
             </div>
           </div>
         </section>

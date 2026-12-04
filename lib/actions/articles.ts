@@ -52,14 +52,29 @@ export async function updateArticle(id: string, input: ArticleFormInput) {
   }
 }
 
-export async function deleteArticle(id: string) {
+export async function deleteArticle(
+  id: string,
+): Promise<{ success: true; message: string } | { error: string }> {
   const service = new ArticleService(repositories.articles);
   try {
+    const article = await repositories.articles.findById(id);
+    if (!article) return { error: "O artigo não foi encontrado ou já foi excluído." };
+
     await service.delete(id);
     revalidatePath("/admin/artigos");
-    return { success: true };
+    revalidatePath("/artigos");
+    revalidatePath(`/artigos/${article.slug}`);
+    return { success: true, message: "Artigo excluído com sucesso." };
   } catch (caught) {
-    return { error: caught instanceof Error ? caught.message : "Erro ao excluir artigo." };
+    console.error("[admin] article deletion failed", {
+      articleId: id,
+      errorName: caught instanceof Error ? caught.name : "UnknownError",
+    });
+    return {
+      error: caught instanceof Error
+        ? caught.message
+        : "Não foi possível excluir o artigo.",
+    };
   }
 }
 

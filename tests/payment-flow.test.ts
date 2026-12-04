@@ -3,6 +3,8 @@ import { afterEach, test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   AsaasRequestError,
+  cancelActiveCheckout,
+  cancelPendingPayment,
   createCheckout,
   createPixPayment,
   findOrCreateCustomer,
@@ -10,11 +12,13 @@ import {
   getPixQrCode,
 } from "@/lib/asaas/client";
 import {
+  InMemoryArticleRepository,
   InMemoryCampaignRepository,
   InMemoryDonationRepository,
   InMemoryPaymentEventRepository,
 } from "@/lib/repositories/adapters/in-memory.repository";
 import { SupabaseDonationRepository } from "@/lib/repositories/adapters/supabase.repository";
+import { calculateNetDisplayAmount } from "@/lib/services/campaign-display";
 import {
   donationInputFromFormData,
   donationRequestSchema,
@@ -63,6 +67,88 @@ afterEach(() => {
   else Reflect.set(process.env, "ASAAS_API_KEY", originalApiKey);
   if (originalApiUrl === undefined) Reflect.deleteProperty(process.env, "ASAAS_API_URL");
   else Reflect.set(process.env, "ASAAS_API_URL", originalApiUrl);
+});
+
+test("cancels a pending Asaas payment only after verifying it is still open", async () => {
+  configureSandbox();
+  const calls: Array<{ url: string; method: string }> = [];
+  globalThis.fetch = (async (input, init) => {
+    calls.push({ url: String(input), method: init?.method ?? "GET" });
+    return calls.length === 1
+      ? Response.json({ id: "pay_cancel_test", status: "PENDING" })
+      : Response.json({ id: "pay_cancel_test", deleted: true });
+  }) as typeof fetch;
+
+  await cancelPendingPayment("pay_cancel_test", "attempt-test");
+
+  assert.deepEqual(calls, [
+    { url: "https://api-sandbox.asaas.com/v3/payments/pay_cancel_test", method: "GET" },
+    { url: "https://api-sandbox.asaas.com/v3/payments/pay_cancel_test", method: "DELETE" },
+  ]);
+});
+
+test("does not delete an Asaas payment that has already been processed", async () => {
+  configureSandbox();
+  const calls: string[] = [];
+  globalThis.fetch = (async (input) => {
+    calls.push(String(input));
+    return Response.json({ id: "pay_paid_test", status: "RECEIVED" });
+  }) as typeof fetch;
+
+  await assert.rejects(
+    cancelPendingPayment("pay_paid_test", "attempt-test"),
+    (error: unknown) =>
+      error instanceof AsaasRequestError &&
+      error.outcome === "unknown" &&
+      error.message.includes("pagamento foi processado"),
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("cancels only checkouts confirmed as canceled or expired by Asaas", async () => {
+  configureSandbox();
+  let requestUrl = "";
+  let requestMethod = "";
+  globalThis.fetch = (async (input, init) => {
+    requestUrl = String(input);
+    requestMethod = init?.method ?? "GET";
+    return Response.json({ id: "checkout_cancel_test", status: "CANCELED" });
+  }) as typeof fetch;
+
+  await cancelActiveCheckout("checkout_cancel_test", "attempt-test");
+  assert.equal(requestUrl, "https://api-sandbox.asaas.com/v3/checkouts/checkout_cancel_test/cancel");
+  assert.equal(requestMethod, "POST");
+});
+
+test("does not treat a paid checkout as canceled", async () => {
+  configureSandbox();
+  globalThis.fetch = (async () =>
+    Response.json({ id: "checkout_paid_test", status: "PAID" })) as typeof fetch;
+
+  await assert.rejects(
+    cancelActiveCheckout("checkout_paid_test", "attempt-test"),
+    /checkout foi pago/,
+  );
+});
+
+test("preserves records when Asaas says a checkout is no longer active", async () => {
+  configureSandbox();
+  globalThis.fetch = (async () =>
+    Response.json({
+      errors: [{
+        code: "checkout_not_active",
+        description: "O Checkout não está ativo para ser cancelado.",
+      }],
+    }, { status: 400 })) as typeof fetch;
+
+  await assert.rejects(
+    cancelActiveCheckout("checkout_inactive_test", "attempt-test"),
+    (error: unknown) =>
+      error instanceof AsaasRequestError &&
+      error.outcome === "unknown" &&
+      error.message.includes("CHECKOUT_EXPIRED") &&
+      error.message.includes("registros foram preservados"),
+  );
 });
 
 test("validates Pix and card donations and rejects invalid CPF, email, amount, and missing consent", () => {
@@ -118,6 +204,113 @@ test("validates Pix and card donations and rejects invalid CPF, email, amount, a
   );
 });
 
+test("deletes canceled pending history while retaining processed donations without a campaign", async () => {
+  const campaigns = new InMemoryCampaignRepository();
+  const donations = new InMemoryDonationRepository();
+  const events = new InMemoryPaymentEventRepository();
+  const suffix = crypto.randomUUID();
+  const campaign = await campaigns.create({
+    title: "Campanha com histórico",
+    slug: `campanha-historico-${suffix}`,
+    description: "Campanha de teste.",
+    content: "",
+    coverImage: null,
+    goalAmount: 100,
+    status: "DRAFT",
+    featured: false,
+    publishedAt: null,
+  });
+  const pending = await donations.claimAttempt({
+    ...createAttemptInput(crypto.randomUUID()),
+    campaignId: campaign.id,
+  });
+  await donations.finishAttempt({
+    donationId: pending.donationId,
+    attemptStatus: "READY",
+    paymentId: `pay_pending_${suffix}`,
+  });
+  await events.processAsaasEvent({
+    eventId: `evt-pending-${suffix}`,
+    eventType: "PAYMENT_CREATED",
+    paymentId: `pay_pending_${suffix}`,
+    externalReference: pending.donationId,
+  });
+  await donations.confirmCampaignPaymentCancellation(pending.donationId);
+
+  const processed = await donations.claimAttempt({
+    ...createAttemptInput(crypto.randomUUID()),
+    campaignId: campaign.id,
+  });
+  await donations.finishAttempt({
+    donationId: processed.donationId,
+    attemptStatus: "READY",
+    paymentId: `pay_received_${suffix}`,
+  });
+  await events.processAsaasEvent({
+    eventId: `evt-received-${suffix}`,
+    eventType: "PAYMENT_RECEIVED",
+    paymentId: `pay_received_${suffix}`,
+    externalReference: processed.donationId,
+  });
+
+  await campaigns.delete(campaign.id, [pending.donationId]);
+
+  assert.equal(await donations.findById(pending.donationId), null);
+  const retained = await donations.findById(processed.donationId);
+  assert.equal(retained?.paymentStatus, "RECEIVED");
+  assert.equal(retained?.campaignId, null);
+  const pendingEvent = await events.processAsaasEvent({
+    eventId: `evt-pending-${suffix}`,
+    eventType: "PAYMENT_CREATED",
+    paymentId: `pay_pending_${suffix}`,
+    externalReference: pending.donationId,
+  });
+  const processedEvent = await events.processAsaasEvent({
+    eventId: `evt-received-${suffix}`,
+    eventType: "PAYMENT_RECEIVED",
+    paymentId: `pay_received_${suffix}`,
+    externalReference: processed.donationId,
+  });
+  assert.equal(pendingEvent.duplicate, false);
+  assert.equal(processedEvent.duplicate, true);
+});
+
+test("blocks deletion for in-progress attempts and uncanceled pending payments", async () => {
+  const campaigns = new InMemoryCampaignRepository();
+  const donations = new InMemoryDonationRepository();
+  const suffix = crypto.randomUUID();
+  const campaign = await campaigns.create({
+    title: "Campanha com tentativa ativa",
+    slug: `campanha-tentativa-ativa-${suffix}`,
+    description: "Campanha de teste.",
+    content: "",
+    coverImage: null,
+    goalAmount: 100,
+    status: "DRAFT",
+    featured: false,
+    publishedAt: null,
+  });
+  const attempt = await donations.claimAttempt({
+    ...createAttemptInput(crypto.randomUUID()),
+    campaignId: campaign.id,
+  });
+
+  await assert.rejects(campaigns.delete(campaign.id), /tentativa de pagamento em andamento/);
+  assert.ok(await campaigns.findById(campaign.id));
+
+  await donations.finishAttempt({
+    donationId: attempt.donationId,
+    attemptStatus: "READY",
+    paymentId: `pay_uncanceled_${suffix}`,
+  });
+  await assert.rejects(campaigns.delete(campaign.id), /pagamentos pendentes/);
+  assert.ok(await donations.findById(attempt.donationId));
+
+  await donations.confirmCampaignPaymentCancellation(attempt.donationId);
+  await campaigns.delete(campaign.id, [attempt.donationId]);
+  assert.equal(await donations.findById(attempt.donationId), null);
+});
+
 test("does not submit donor identity fields with card checkout form data", () => {
   const formData = new FormData();
   formData.set("campaignId", "e79b1e29-927a-4a0b-9a57-8213ce97f754");
@@ -151,6 +344,149 @@ test("accepts the seeded in-memory campaign IDs for donation requests", async ()
       true,
     );
   }
+});
+
+test("calculates the disclosed net display amount after the R$ 500 threshold", async () => {
+  assert.equal(calculateNetDisplayAmount(500), 500);
+  assert.equal(calculateNetDisplayAmount(501), 500.7);
+  assert.equal(calculateNetDisplayAmount(1000), 850);
+  assert.throws(() => calculateNetDisplayAmount(-1), /não negativo e finito/);
+
+  const campaign = await new InMemoryCampaignRepository().findById(
+    "00000000-0000-4000-8000-000000000001",
+  );
+  assert.equal(campaign?.netRaisedAmount, 13275);
+  assert.equal(campaign && "grossRaisedAmount" in campaign, false);
+});
+
+test("paginates the donation history in stable groups of at most 25", async () => {
+  const donations = new InMemoryDonationRepository();
+  const suffix = crypto.randomUUID();
+  for (let index = 0; index < 30; index += 1) {
+    await donations.create({
+      campaignId: null,
+      donorName: `Doador ${index}`,
+      donorEmail: null,
+      amount: 1,
+      refundedAmount: 0,
+      paymentMethod: "PIX",
+      paymentStatus: "PENDING",
+      gateway: "ASAAS",
+      gatewayCheckoutId: null,
+      gatewayCheckoutUrl: null,
+      gatewayPaymentId: `pay_page_${suffix}_${index}`,
+      attemptStatus: "READY",
+      paidAt: null,
+    });
+  }
+
+  const firstPage = await donations.listHistoryPage({ limit: 25 });
+  assert.equal(firstPage.donations.length, 25);
+  assert.equal(firstPage.hasMore, true);
+
+  const last = firstPage.donations[firstPage.donations.length - 1];
+  assert.ok(last);
+  const secondPage = await donations.listHistoryPage({
+    limit: 25,
+    cursor: { createdAt: last.createdAt, id: last.id },
+    direction: "next",
+  });
+  assert.ok(secondPage.donations.length > 0);
+  assert.equal(
+    firstPage.donations.some((donation) =>
+      secondPage.donations.some((nextDonation) => nextDonation.id === donation.id),
+    ),
+    false,
+  );
+
+  const first = secondPage.donations[0];
+  assert.ok(first);
+  const returnedPage = await donations.listHistoryPage({
+    limit: 25,
+    cursor: { createdAt: first.createdAt, id: first.id },
+    direction: "previous",
+  });
+  assert.deepEqual(
+    returnedPage.donations.map((donation) => donation.id),
+    firstPage.donations.map((donation) => donation.id),
+  );
+});
+
+test("computes admin dashboard metrics without loading the complete donation history", async () => {
+  const donations = new InMemoryDonationRepository();
+  const before = await donations.getAdminSummary();
+  const suffix = crypto.randomUUID();
+
+  await donations.create({
+    campaignId: null,
+    donorName: "Pagamento recebido",
+    donorEmail: null,
+    amount: 17,
+    refundedAmount: 0,
+    paymentMethod: "PIX",
+    paymentStatus: "RECEIVED",
+    gateway: "ASAAS",
+    gatewayCheckoutId: null,
+    gatewayCheckoutUrl: null,
+    gatewayPaymentId: `pay_summary_received_${suffix}`,
+    attemptStatus: "READY",
+    paidAt: new Date().toISOString(),
+  });
+  await donations.create({
+    campaignId: null,
+    donorName: "Pagamento pendente",
+    donorEmail: null,
+    amount: 23,
+    refundedAmount: 0,
+    paymentMethod: "PIX",
+    paymentStatus: "PENDING",
+    gateway: "ASAAS",
+    gatewayCheckoutId: null,
+    gatewayCheckoutUrl: null,
+    gatewayPaymentId: `pay_summary_pending_${suffix}`,
+    attemptStatus: "READY",
+    paidAt: null,
+  });
+
+  const after = await donations.getAdminSummary();
+  assert.equal(after.totalRaised, before.totalRaised + 17);
+  assert.equal(after.confirmedCount, before.confirmedCount + 1);
+  assert.equal(after.pendingCount, before.pendingCount + 1);
+});
+
+test("deletes existing campaigns and articles and reports missing records", async () => {
+  const campaigns = new InMemoryCampaignRepository();
+  const articles = new InMemoryArticleRepository();
+  const suffix = crypto.randomUUID();
+
+  const campaign = await campaigns.create({
+    title: "Campanha de exclusão",
+    slug: `campanha-exclusao-${suffix}`,
+    description: "Campanha temporária de teste.",
+    content: "",
+    coverImage: null,
+    goalAmount: 100,
+    status: "DRAFT",
+    featured: false,
+    publishedAt: null,
+  });
+  await campaigns.delete(campaign.id);
+  assert.equal(await campaigns.findById(campaign.id), null);
+  await assert.rejects(campaigns.delete(campaign.id), /não encontrada ou já excluída/);
+
+  const article = await articles.create({
+    title: "Artigo de exclusão",
+    slug: `artigo-exclusao-${suffix}`,
+    excerpt: "Artigo temporário de teste.",
+    content: "Conteúdo.",
+    coverImage: null,
+    category: "Teste",
+    status: "DRAFT",
+    publishedAt: null,
+  });
+  await articles.delete(article.id);
+  assert.equal(await articles.findById(article.id), null);
+  await assert.rejects(articles.delete(article.id), /não encontrado ou já excluído/);
 });
 
 test("normalizes CPF/CNPJ for Asaas and reuses only a matching customer", async () => {

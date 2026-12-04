@@ -6,6 +6,8 @@ import { Footer } from "@/components/footer";
 import { CampaignService } from "@/lib/services/campaign-service";
 import { repositories } from "@/lib/repositories";
 
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   try {
@@ -23,7 +25,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
   const campaign = await campaignService.findPublishedBySlug(slug);
   if (!campaign) notFound();
 
-  const progress = Math.min(100, Math.round((campaign.raisedAmount / campaign.goalAmount) * 100));
+  const progress = Math.min(100, Math.round((campaign.netRaisedAmount / campaign.goalAmount) * 100));
 
   return (
     <>
@@ -45,8 +47,13 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
             <p className="mt-4 leading-8 text-[#60716b]">Este texto é provisório e será substituído pelo conteúdo completo cadastrado no painel administrativo. Ele demonstra a estrutura de história, atualizações e transparência da campanha.</p>
           </article>
           <aside className="h-fit rounded-[1.5rem] border border-emerald-950/10 bg-white p-6 lg:sticky lg:top-28">
-            <p className="text-3xl font-bold">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(campaign.raisedAmount)}</p>
-            <p className="mt-1 text-sm text-[#60716b]">arrecadados de {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(campaign.goalAmount)}</p>
+            <p className="text-3xl font-bold">{currency.format(campaign.netRaisedAmount)}</p>
+            <p className="mt-1 text-sm text-[#60716b]">
+              estimativa líquida de uma meta de {currency.format(campaign.goalAmount)}
+            </p>
+            <p className="mt-3 text-xs leading-5 text-[#60716b]">
+              Para esta estimativa, os primeiros R$ 500 são considerados integralmente. Sobre o excedente, 30% é reservado para tributos e custos operacionais da plataforma, incluindo manutenção, marketing e equipe.
+            </p>
             <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#e8ede7]">
               <div className="h-full rounded-full bg-[#ef8e61]" style={{ width: `${progress}%` }} />
             </div>

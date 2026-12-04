@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Campaign } from "@/types/domain";
 
 export function CampaignCard({ campaign }: { campaign: Campaign }) {
-  const progress = Math.min(100, Math.round((campaign.raisedAmount / campaign.goalAmount) * 100));
+  const progress = Math.min(100, Math.round((campaign.netRaisedAmount / campaign.goalAmount) * 100));
   const formatCurrency = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
   return (
@@ -21,9 +21,12 @@ export function CampaignCard({ campaign }: { campaign: Campaign }) {
           <div className="h-full rounded-full bg-[#ef8e61]" style={{ width: `${progress}%` }} />
         </div>
         <div className="mt-3 flex justify-between text-sm">
-          <span><strong>{formatCurrency(campaign.raisedAmount)}</strong> arrecadados</span>
+          <span><strong>{formatCurrency(campaign.netRaisedAmount)}</strong> líquido estimado</span>
           <span className="font-bold">{progress}%</span>
         </div>
+        <p className="mt-2 text-xs leading-5 text-[#60716b]">
+          Estimativa líquida: 100% dos primeiros R$ 500; depois, 30% do excedente é reservado para tributos e custos operacionais.
+        </p>
         <Link href={`/campanhas/${campaign.slug}`} className="mt-5 block w-full rounded-full border border-[#18332c]/15 py-3 text-center font-bold transition hover:bg-[#18332c] hover:text-white">
           Conhecer campanha
         </Link>

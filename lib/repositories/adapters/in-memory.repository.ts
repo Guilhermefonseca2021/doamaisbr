@@ -4,19 +4,36 @@ import type {
   ArticleRepository,
   ArticleUpdateInput,
   CampaignCreateInput,
+  CampaignDeletionPayment,
   CampaignRepository,
   CampaignUpdateInput,
+  DonationAdminSummary,
   DonationAttempt,
   DonationAttemptStatus,
   DonationRepository,
+  DonationHistoryCursor,
+  DonationHistoryPage,
   Pagination,
   PaymentEventRepository,
   ProfileRepository,
 } from "@/lib/repositories/contracts";
+import { calculateNetDisplayAmount } from "@/lib/services/campaign-display";
 
 const now = "2026-11-30T17:31:10.333Z";
 
-const campaigns: Campaign[] = [
+type InMemoryCampaignRecord = Omit<Campaign, "netRaisedAmount"> & {
+  grossRaisedAmount: number;
+};
+
+function mapCampaign(record: InMemoryCampaignRecord): Campaign {
+  const { grossRaisedAmount, ...campaign } = record;
+  return {
+    ...campaign,
+    netRaisedAmount: calculateNetDisplayAmount(grossRaisedAmount),
+  };
+}
+
+const campaigns: InMemoryCampaignRecord[] = [
   {
     id: "00000000-0000-4000-8000-000000000001",
     slug: "refugio-com-muito-amor",
@@ -25,7 +42,7 @@ const campaigns: Campaign[] = [
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
     goalAmount: 30000,
-    raisedAmount: 18750,
+    grossRaisedAmount: 18750,
     status: "PUBLISHED",
     featured: true,
     publishedAt: now,
@@ -40,7 +57,7 @@ const campaigns: Campaign[] = [
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
     goalAmount: 20000,
-    raisedAmount: 8400,
+    grossRaisedAmount: 8400,
     status: "PUBLISHED",
     featured: true,
     publishedAt: now,
@@ -55,7 +72,7 @@ const campaigns: Campaign[] = [
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
     goalAmount: 25000,
-    raisedAmount: 16300,
+    grossRaisedAmount: 16300,
     status: "PUBLISHED",
     featured: true,
     publishedAt: now,
@@ -96,7 +113,7 @@ type InMemoryDonationAttempt = {
   idempotencyKey: string;
   requestFingerprint: string;
   donationId: string;
-  campaignId: string;
+  campaignId: string | null;
   donorName: string | null;
   donorEmail: string | null;
   amount: number;
@@ -176,31 +193,121 @@ function paginate<T>(items: T[], options?: Pagination): T[] {
   return items.slice(offset, offset + (options?.limit ?? items.length));
 }
 
+function isProcessedPayment(status: Donation["paymentStatus"]): boolean {
+  return ["CONFIRMED", "RECEIVED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(status);
+}
+
+function deletionPaymentPriority(status: Donation["paymentStatus"]): number {
+  if (isProcessedPayment(status)) return 3;
+  if (status === "PENDING" || status === "OVERDUE") return 2;
+  return 1;
+}
+
+function compareDonationOrder(
+  left: Pick<Donation, "createdAt" | "id">,
+  right: Pick<Donation, "createdAt" | "id">,
+): number {
+  return right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id);
+}
+
 export class InMemoryCampaignRepository implements CampaignRepository {
   async list(options?: Pagination & { status?: "DRAFT" | "PUBLISHED" }) {
     const filtered = options?.status ? campaigns.filter((item) => item.status === options.status) : campaigns;
-    return paginate(filtered, options);
+    return paginate(filtered.map(mapCampaign), options);
+  }
+  async countByStatus(status: "DRAFT" | "PUBLISHED") {
+    return campaigns.filter((campaign) => campaign.status === status).length;
   }
   async findBySlug(slug: string) {
-    return campaigns.find((item) => item.slug === slug) ?? null;
+    const campaign = campaigns.find((item) => item.slug === slug);
+    return campaign ? mapCampaign(campaign) : null;
   }
   async findById(id: string) {
-    return campaigns.find((item) => item.id === id) ?? null;
+    const campaign = campaigns.find((item) => item.id === id);
+    return campaign ? mapCampaign(campaign) : null;
   }
   async create(input: CampaignCreateInput) {
-    const campaign: Campaign = { ...input, id: crypto.randomUUID(), raisedAmount: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const campaign: InMemoryCampaignRecord = {
+      ...input,
+      id: crypto.randomUUID(),
+      grossRaisedAmount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
     campaigns.push(campaign);
-    return campaign;
+    return mapCampaign(campaign);
   }
   async update(id: string, input: CampaignUpdateInput) {
     const index = campaigns.findIndex((item) => item.id === id);
     if (index === -1) throw new Error("Campanha não encontrada.");
     campaigns[index] = { ...campaigns[index], ...input, updatedAt: new Date().toISOString() };
-    return campaigns[index];
+    return mapCampaign(campaigns[index]);
   }
-  async delete(id: string) {
+  async delete(id: string, closedPaymentIds: string[] = []) {
     const index = campaigns.findIndex((item) => item.id === id);
-    if (index !== -1) campaigns.splice(index, 1);
+    if (index === -1) throw new Error("Campanha não encontrada ou já excluída.");
+
+    const closedIds = new Set(closedPaymentIds);
+    const attempts = [...donationAttemptsById.values()].filter((attempt) => attempt.campaignId === id);
+    if (attempts.some((attempt) => attempt.attemptStatus === "CREATING")) {
+      throw new Error("Há uma tentativa de pagamento em andamento. Aguarde a conclusão antes de excluir a campanha.");
+    }
+    if (attempts.some((attempt) =>
+      attempt.attemptStatus === "UNKNOWN" &&
+      !closedIds.has(attempt.donationId) &&
+      !isProcessedPayment(attempt.paymentStatus)
+    )) {
+      throw new Error("Há uma tentativa de pagamento sem resultado confirmado.");
+    }
+    if (donations.some((donation) =>
+      donation.campaignId === id &&
+      (donation.paymentStatus === "PENDING" || donation.paymentStatus === "OVERDUE") &&
+      !closedIds.has(donation.id)
+    )) {
+      throw new Error("Há pagamentos pendentes que ainda não foram confirmados como cancelados pelo Asaas.");
+    }
+
+    const removableDonationIds = new Set(donations
+      .filter((donation) =>
+        donation.campaignId === id &&
+        closedIds.has(donation.id) &&
+        !isProcessedPayment(donation.paymentStatus)
+      )
+      .map((donation) => donation.id));
+    const rejectedAttemptIds = new Set(attempts
+      .filter((attempt) => attempt.attemptStatus === "REJECTED")
+      .map((attempt) => attempt.donationId));
+    for (const donation of donations) {
+      if (donation.campaignId === id && rejectedAttemptIds.has(donation.id) && !isProcessedPayment(donation.paymentStatus)) {
+        removableDonationIds.add(donation.id);
+      }
+    }
+
+    for (let donationIndex = donations.length - 1; donationIndex >= 0; donationIndex -= 1) {
+      const donation = donations[donationIndex];
+      if (removableDonationIds.has(donation.id)) {
+        donations.splice(donationIndex, 1);
+      } else if (donation.campaignId === id) {
+        donation.campaignId = null;
+      }
+    }
+    for (const eventIndex of paymentEvents
+      .map((event, eventIndex) => removableDonationIds.has(event.donationId ?? "") ? eventIndex : -1)
+      .filter((eventIndex) => eventIndex >= 0)
+      .reverse()) {
+      paymentEvents.splice(eventIndex, 1);
+    }
+    for (const attempt of attempts) {
+      const removable = attempt.attemptStatus === "REJECTED" ||
+        (closedIds.has(attempt.donationId) && !isProcessedPayment(attempt.paymentStatus));
+      if (removable) {
+        donationAttemptsByKey.delete(attempt.idempotencyKey);
+        donationAttemptsById.delete(attempt.donationId);
+      } else {
+        attempt.campaignId = null;
+      }
+    }
+    campaigns.splice(index, 1);
   }
 }
 
@@ -228,12 +335,109 @@ export class InMemoryArticleRepository implements ArticleRepository {
   }
   async delete(id: string) {
     const index = articles.findIndex((item) => item.id === id);
-    if (index !== -1) articles.splice(index, 1);
+    if (index === -1) throw new Error("Artigo não encontrado ou já excluído.");
+    articles.splice(index, 1);
   }
 }
 
 export class InMemoryDonationRepository implements DonationRepository {
-  async list(options?: Pagination) { return paginate(donations, options); }
+  async list(options?: Pagination) {
+    return paginate([...donations].sort(compareDonationOrder), options);
+  }
+
+  async listHistoryPage(input: {
+    limit: number;
+    cursor?: DonationHistoryCursor | null;
+    direction?: "next" | "previous";
+  }): Promise<DonationHistoryPage> {
+    const limit = Number.isSafeInteger(input.limit)
+      ? Math.max(1, Math.min(25, input.limit))
+      : 25;
+    const direction = input.direction ?? "next";
+    const ordered = [...donations].sort((left, right) =>
+      direction === "previous"
+        ? compareDonationOrder(right, left)
+        : compareDonationOrder(left, right),
+    );
+    const cursor = input.cursor;
+    const filtered = cursor
+      ? ordered.filter((donation) => {
+        const comparison = compareDonationOrder(donation, cursor);
+        return direction === "previous" ? comparison < 0 : comparison > 0;
+      })
+      : ordered;
+    const rows = filtered.slice(0, limit + 1);
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    if (direction === "previous") pageRows.reverse();
+    return { donations: pageRows, hasMore };
+  }
+
+  async getAdminSummary(): Promise<DonationAdminSummary> {
+    const received = donations.filter((donation) =>
+      donation.paymentStatus === "CONFIRMED" || donation.paymentStatus === "RECEIVED",
+    );
+    return {
+      totalRaised: received.reduce((total, donation) => total + donation.amount, 0),
+      confirmedCount: received.length,
+      pendingCount: donations.filter((donation) => donation.paymentStatus === "PENDING").length,
+    };
+  }
+
+  async findCampaignDeletionPayments(campaignId: string): Promise<CampaignDeletionPayment[]> {
+    const results = new Map<string, CampaignDeletionPayment>();
+    for (const donation of donations.filter((item) => item.campaignId === campaignId)) {
+      results.set(donation.id, {
+        donationId: donation.id,
+        paymentStatus: donation.paymentStatus,
+        attemptStatus: donation.attemptStatus ?? null,
+        checkoutId: donation.gatewayCheckoutId,
+        paymentId: donation.gatewayPaymentId,
+      });
+    }
+    for (const attempt of [...donationAttemptsById.values()].filter((item) => item.campaignId === campaignId)) {
+      const current = results.get(attempt.donationId);
+      const status = !current || deletionPaymentPriority(attempt.paymentStatus) > deletionPaymentPriority(current.paymentStatus)
+        ? attempt.paymentStatus
+        : current.paymentStatus;
+      const priority: Record<DonationAttemptStatus, number> = {
+        CREATING: 4,
+        UNKNOWN: 3,
+        READY: 2,
+        REJECTED: 1,
+      };
+      const attemptStatus = !current?.attemptStatus ||
+        priority[attempt.attemptStatus] > priority[current.attemptStatus]
+        ? attempt.attemptStatus
+        : current.attemptStatus;
+      results.set(attempt.donationId, {
+        donationId: attempt.donationId,
+        paymentStatus: status,
+        attemptStatus,
+        checkoutId: current?.checkoutId ?? attempt.checkoutId,
+        paymentId: current?.paymentId ?? attempt.paymentId,
+      });
+    }
+    return [...results.values()];
+  }
+
+  async confirmCampaignPaymentCancellation(donationId: string) {
+    const attempt = donationAttemptsById.get(donationId);
+    const donation = donations.find((item) => item.id === donationId);
+    if (attempt?.attemptStatus === "CREATING") {
+      throw new Error("Há uma tentativa de pagamento em andamento. O registro foi preservado.");
+    }
+    const status = donation?.paymentStatus ?? attempt?.paymentStatus;
+    if (status && isProcessedPayment(status)) {
+      throw new Error("O pagamento foi processado durante a operação. O histórico foi preservado e a campanha não foi excluída.");
+    }
+    if (donation) donation.paymentStatus = "CANCELLED";
+    if (attempt) {
+      attempt.paymentStatus = "CANCELLED";
+      if (attempt.attemptStatus === "UNKNOWN") attempt.attemptStatus = "READY";
+    }
+  }
+
   async findById(id: string) { return donations.find((item) => item.id === id) ?? null; }
   async findAttemptByIdempotencyKey(idempotencyKey: string) {
     const stored = donationAttemptsByKey.get(idempotencyKey);
@@ -395,6 +599,22 @@ export class InMemoryDonationRepository implements DonationRepository {
     const index = donations.findIndex((item) => item.id === id);
     if (index === -1) throw new Error("Doação não encontrada.");
     donations[index] = { ...donations[index], gatewayCheckoutId: checkoutId };
+  }
+
+  async deletePendingByCampaignId(campaignId: string) {
+    let index = donations.findIndex((item) => item.campaignId === campaignId && item.paymentStatus === "PENDING");
+    while (index !== -1) {
+      donations.splice(index, 1);
+      index = donations.findIndex((item) => item.campaignId === campaignId && item.paymentStatus === "PENDING");
+    }
+  }
+
+  async deleteByCampaignId(campaignId: string) {
+    let index = donations.findIndex((item) => item.campaignId === campaignId);
+    while (index !== -1) {
+      donations.splice(index, 1);
+      index = donations.findIndex((item) => item.campaignId === campaignId);
+    }
   }
 }
 

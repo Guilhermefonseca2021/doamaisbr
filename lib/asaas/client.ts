@@ -63,6 +63,96 @@ export async function getPaymentRefundedAmount(paymentId: string, attemptId?: st
   return refundedAmount;
 }
 
+export async function cancelPendingPayment(paymentId: string, attemptId: string): Promise<void> {
+  const payment = await asaasRequest<unknown>(
+    `/payments/${encodeURIComponent(paymentId)}`,
+    {},
+    { attemptId, operation: "verify_payment_before_campaign_deletion" },
+  );
+  const parsedPayment = z.object({
+    id: z.string().min(1),
+    status: z.string().min(1),
+  }).safeParse(payment);
+  if (!parsedPayment.success || parsedPayment.data.id !== paymentId) {
+    throw new AsaasRequestError(
+      "O Asaas não confirmou o status da cobrança. Nenhum registro foi excluído.",
+      "unknown",
+    );
+  }
+  if (!["PENDING", "OVERDUE"].includes(parsedPayment.data.status)) {
+    throw new AsaasRequestError(
+      parsedPayment.data.status === "CONFIRMED" || parsedPayment.data.status === "RECEIVED"
+        ? "O Asaas indica que este pagamento foi processado. A campanha e o histórico foram preservados."
+        : "O Asaas indica que a cobrança não está aberta. Nenhum registro foi excluído.",
+      "unknown",
+    );
+  }
+
+  const deletion = await asaasRequest<unknown>(
+    `/payments/${encodeURIComponent(paymentId)}`,
+    { method: "DELETE" },
+    { attemptId, operation: "cancel_payment_before_campaign_deletion" },
+  );
+  const parsedDeletion = z.object({
+    id: z.string().min(1),
+    deleted: z.literal(true),
+  }).safeParse(deletion);
+  if (!parsedDeletion.success || parsedDeletion.data.id !== paymentId) {
+    throw new AsaasRequestError(
+      "O Asaas não confirmou o cancelamento da cobrança. Nenhum registro foi excluído.",
+      "unknown",
+    );
+  }
+}
+
+export async function cancelActiveCheckout(checkoutId: string, attemptId: string): Promise<void> {
+  let checkout: unknown;
+  try {
+    checkout = await asaasRequest<unknown>(
+      `/checkouts/${encodeURIComponent(checkoutId)}/cancel`,
+      { method: "POST" },
+      { attemptId, operation: "cancel_checkout_before_campaign_deletion" },
+    );
+  } catch (caught) {
+    if (
+      caught instanceof AsaasRequestError &&
+      caught.status === 400 &&
+      caught.message.toLowerCase().includes("checkout não está ativo")
+    ) {
+      throw new AsaasRequestError(
+        "O Asaas informou que o checkout não está ativo. Ele pode ter sido cancelado, expirado ou pago. Como não é possível confirmar o estado por esta resposta, os registros foram preservados. Confira os webhooks CHECKOUT_CANCELED, CHECKOUT_EXPIRED e CHECKOUT_PAID e tente novamente após a sincronização.",
+        "unknown",
+        caught.status,
+        caught.code,
+      );
+    }
+    throw caught;
+  }
+
+  const parsed = z.object({
+    id: z.string().min(1),
+    status: z.string().min(1),
+  }).safeParse(checkout);
+  if (!parsed.success || parsed.data.id !== checkoutId) {
+    throw new AsaasRequestError(
+      "O Asaas não confirmou o cancelamento do checkout. Nenhum registro foi excluído.",
+      "unknown",
+    );
+  }
+  if (parsed.data.status === "PAID") {
+    throw new AsaasRequestError(
+      "O Asaas informa que o checkout foi pago. A campanha e o histórico foram preservados.",
+      "unknown",
+    );
+  }
+  if (!["CANCELED", "EXPIRED"].includes(parsed.data.status)) {
+    throw new AsaasRequestError(
+      "O Asaas não confirmou que o checkout foi cancelado. Nenhum registro foi excluído.",
+      "unknown",
+    );
+  }
+}
+
 function getAsaasApiUrl(): URL {
   const rawUrl = process.env.ASAAS_API_URL ||
     (process.env.NODE_ENV === "production" ? "" : DEFAULT_ASAAS_API_URL);

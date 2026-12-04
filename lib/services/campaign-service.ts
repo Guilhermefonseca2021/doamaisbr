@@ -29,7 +29,7 @@ export class CampaignService {
     return this.campaigns.update(id, input);
   }
 
-  async delete(id: string) {
-    return this.campaigns.delete(id);
+  async delete(id: string, closedPaymentIds: string[] = []) {
+    return this.campaigns.delete(id, closedPaymentIds);
   }
 }

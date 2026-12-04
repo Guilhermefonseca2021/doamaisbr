@@ -1,26 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { Article } from "@/types/domain";
-import { deleteArticleFormAction, toggleArticleStatusFormAction } from "@/lib/actions/articles";
+import { deleteArticle, toggleArticleStatusFormAction } from "@/lib/actions/articles";
+import { DeleteConfirmationDialog } from "@/components/admin/delete-confirmation-dialog";
 
 type ArticlesTableProps = {
   articles: Article[];
 };
 
 export default function ArticlesTable({ articles }: ArticlesTableProps) {
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  async function handleDelete(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const id = formData.get("id") as string;
-    if (!window.confirm(`Tem certeza que deseja excluir o artigo "${id}"? Esta ação não pode ser desfeita.`)) {
-      return;
-    }
-    setDeletingId(id);
-  }
+  const [articleToDelete, setArticleToDelete] = useState<{ id: string; title: string } | null>(null);
 
   return (
     <div className="rounded-2xl border border-emerald-950/10 bg-white overflow-hidden">
@@ -70,18 +61,15 @@ export default function ArticlesTable({ articles }: ArticlesTableProps) {
                     <Link href={`/admin/artigos/${article.id}`} className="px-3 py-2 rounded-lg bg-[#18332c] text-xs font-bold text-white hover:bg-[#25483f]">
                       Editar
                     </Link>
-                    <form action={deleteArticleFormAction} onSubmit={handleDelete} className="inline">
-                      <input type="hidden" name="id" value={article.id} />
+                    <div className="inline">
                       <button
-                        type="submit"
-                        disabled={deletingId === article.id}
-                        className={`px-3 py-2 rounded-lg bg-red-100 text-xs font-bold text-red-700 hover:bg-red-200 transition ${
-                          deletingId === article.id ? "opacity-50 cursor-not-allowed" : ""
-                        }`}
+                        type="button"
+                        onClick={() => setArticleToDelete({ id: article.id, title: article.title })}
+                        className="rounded-lg bg-red-100 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                       >
-                        {deletingId === article.id ? "Excluindo..." : "Excluir"}
+                        Excluir
                       </button>
-                    </form>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -89,6 +77,12 @@ export default function ArticlesTable({ articles }: ArticlesTableProps) {
           )}
         </tbody>
       </table>
+      <DeleteConfirmationDialog
+        item={articleToDelete}
+        itemType="artigo"
+        onClose={() => setArticleToDelete(null)}
+        onDelete={deleteArticle}
+      />
     </div>
   );
 }

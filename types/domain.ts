@@ -8,7 +8,7 @@ export type Campaign = {
   content: string;
   coverImage: string | null;
   goalAmount: number;
-  raisedAmount: number;
+  netRaisedAmount: number;
   status: PublicationStatus;
   featured: boolean;
   publishedAt: string | null;
@@ -43,7 +43,7 @@ export type PaymentMethod = "PIX" | "CREDIT_CARD";
 
 export type Donation = {
   id: string;
-  campaignId: string;
+  campaignId: string | null;
   donorName: string | null;
   donorEmail: string | null;
   amount: number;

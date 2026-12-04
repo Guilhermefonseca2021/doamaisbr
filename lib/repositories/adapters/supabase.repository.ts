@@ -6,15 +6,20 @@ import type {
   ArticleRepository,
   ArticleUpdateInput,
   CampaignCreateInput,
+  CampaignDeletionPayment,
   CampaignRepository,
   CampaignUpdateInput,
+  DonationAdminSummary,
   DonationAttempt,
   DonationRepository,
+  DonationHistoryCursor,
+  DonationHistoryPage,
   DonationAttemptStatus,
   Pagination,
   PaymentEventRepository,
   ProfileRepository,
 } from "@/lib/repositories/contracts";
+import { calculateNetDisplayAmount } from "@/lib/services/campaign-display";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type CampaignRow = {
@@ -25,7 +30,6 @@ type CampaignRow = {
   content: string;
   cover_image: string | null;
   goal_amount: number;
-  raised_amount?: number;
   status: "DRAFT" | "PUBLISHED";
   featured: boolean;
   published_at: string | null;
@@ -48,7 +52,7 @@ type ArticleRow = {
 
 type DonationRow = {
   id: string;
-  campaign_id: string;
+  campaign_id: string | null;
   donor_name: string | null;
   donor_email: string | null;
   amount: number;
@@ -66,12 +70,29 @@ type DonationRow = {
 
 type DonationAttemptRow = {
   id: string;
+  campaign_id: string;
   idempotency_key: string;
   attempt_status: DonationAttemptStatus;
   payment_status: DonationRow["payment_status"];
   payment_method: DonationRow["payment_method"];
   gateway_checkout_id: string | null;
   gateway_checkout_url: string | null;
+  gateway_payment_id: string | null;
+};
+
+type CampaignDeletionDonationRow = {
+  id: string;
+  payment_status: DonationRow["payment_status"];
+  attempt_status: DonationAttemptStatus | null;
+  gateway_checkout_id: string | null;
+  gateway_payment_id: string | null;
+};
+
+type CampaignDeletionAttemptRow = {
+  id: string;
+  payment_status: DonationRow["payment_status"];
+  attempt_status: DonationAttemptStatus;
+  gateway_checkout_id: string | null;
   gateway_payment_id: string | null;
 };
 
@@ -83,7 +104,7 @@ type ProfileRow = {
   created_at: string;
 };
 
-function mapCampaign(row: CampaignRow): Campaign {
+function mapCampaign(row: CampaignRow, netRaisedAmount = 0): Campaign {
   return {
     id: row.id,
     title: row.title,
@@ -92,7 +113,7 @@ function mapCampaign(row: CampaignRow): Campaign {
     content: row.content,
     coverImage: row.cover_image,
     goalAmount: Number(row.goal_amount),
-    raisedAmount: Number(row.raised_amount),
+    netRaisedAmount,
     status: row.status,
     featured: row.featured,
     publishedAt: row.published_at,
@@ -148,6 +169,43 @@ function mapDonationAttempt(row: DonationAttemptRow, claimed = false): DonationA
   };
 }
 
+function statusPriority(status: DonationRow["payment_status"]): number {
+  if (["CONFIRMED", "RECEIVED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(status)) return 3;
+  if (status === "PENDING" || status === "OVERDUE") return 2;
+  return 1;
+}
+
+function mergeDeletionPayment(
+  current: CampaignDeletionPayment | undefined,
+  next: CampaignDeletionPayment,
+): CampaignDeletionPayment {
+  if (!current) return next;
+  const statuses = [current.paymentStatus, next.paymentStatus];
+  const paymentStatus = statuses.reduce((best, status) =>
+    statusPriority(status) > statusPriority(best) ? status : best,
+  );
+  const attemptPriority: Record<DonationAttemptStatus, number> = {
+    CREATING: 4,
+    UNKNOWN: 3,
+    READY: 2,
+    REJECTED: 1,
+  };
+  const attemptStatus = !current.attemptStatus
+    ? next.attemptStatus
+    : !next.attemptStatus
+      ? current.attemptStatus
+      : attemptPriority[next.attemptStatus] > attemptPriority[current.attemptStatus]
+        ? next.attemptStatus
+        : current.attemptStatus;
+  return {
+    donationId: current.donationId,
+    paymentStatus,
+    attemptStatus,
+    checkoutId: current.checkoutId ?? next.checkoutId,
+    paymentId: current.paymentId ?? next.paymentId,
+  };
+}
+
 function mapProfile(row: ProfileRow): Profile {
   return {
     id: row.id,
@@ -176,7 +234,18 @@ export class SupabaseCampaignRepository implements CampaignRepository {
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as unknown as CampaignRow[];
     const raised = await this.getRaisedAmounts(rows.map((row) => row.id));
-    return rows.map((row) => ({ ...mapCampaign(row), raisedAmount: raised[row.id] ?? 0 }));
+    return rows.map((row) => ({
+      ...mapCampaign(row, calculateNetDisplayAmount(raised[row.id] ?? 0)),
+    }));
+  }
+
+  async countByStatus(status: "DRAFT" | "PUBLISHED") {
+    const { count, error } = await this.client
+      .from("campaigns")
+      .select("id", { count: "exact", head: true })
+      .eq("status", status);
+    if (error) throw new Error("Não foi possível contar as campanhas.");
+    return count ?? 0;
   }
 
   async findBySlug(slug: string) {
@@ -185,7 +254,7 @@ export class SupabaseCampaignRepository implements CampaignRepository {
     if (!data) return null;
     const row = data as unknown as CampaignRow;
     const raised = await this.getRaisedAmounts([row.id]);
-    return { ...mapCampaign(row), raisedAmount: raised[row.id] ?? 0 };
+    return mapCampaign(row, calculateNetDisplayAmount(raised[row.id] ?? 0));
   }
 
   async findById(id: string) {
@@ -194,7 +263,7 @@ export class SupabaseCampaignRepository implements CampaignRepository {
     if (!data) return null;
     const row = data as unknown as CampaignRow;
     const raised = await this.getRaisedAmounts([row.id]);
-    return { ...mapCampaign(row), raisedAmount: raised[row.id] ?? 0 };
+    return mapCampaign(row, calculateNetDisplayAmount(raised[row.id] ?? 0));
   }
 
   async create(input: CampaignCreateInput) {
@@ -225,12 +294,28 @@ export class SupabaseCampaignRepository implements CampaignRepository {
     if (input.publishedAt !== undefined) updates.published_at = input.publishedAt;
 
     const { data, error } = await this.client.from("campaigns").update(updates).eq("id", id).select("*").single();
-    return mapCampaign(ensureSuccess(data, error, "Campanha não encontrada.") as unknown as CampaignRow);
+    const row = ensureSuccess(data, error, "Campanha não encontrada.") as unknown as CampaignRow;
+    const raised = await this.getRaisedAmounts([row.id]);
+    return mapCampaign(row, calculateNetDisplayAmount(raised[row.id] ?? 0));
   }
 
-  async delete(id: string) {
-    const { error } = await this.client.from("campaigns").delete().eq("id", id);
-    if (error) throw new Error(error.message);
+  async delete(id: string, closedPaymentIds: string[] = []) {
+    const { error } = await this.client.rpc("delete_campaign_after_cancelling_payments", {
+      p_campaign_id: id,
+      p_closed_payment_ids: closedPaymentIds,
+    });
+    if (error) {
+      if (error.message.includes("campaign_payment_in_progress")) {
+        throw new Error("Há uma tentativa de pagamento em andamento. Aguarde a conclusão antes de excluir a campanha.");
+      }
+      if (error.message.includes("campaign_payment_not_closed")) {
+        throw new Error("Há pagamentos pendentes que ainda não foram confirmados como cancelados pelo Asaas.");
+      }
+      if (error.message.includes("campaign_not_found")) {
+        throw new Error("Campanha não encontrada ou já excluída.");
+      }
+      throw new Error("Não foi possível concluir a exclusão segura da campanha.");
+    }
   }
 
   private async getRaisedAmounts(campaignIds: string[]): Promise<Record<string, number>> {
@@ -302,8 +387,14 @@ export class SupabaseArticleRepository implements ArticleRepository {
   }
 
   async delete(id: string) {
-    const { error } = await this.client.from("articles").delete().eq("id", id);
-    if (error) throw new Error(error.message);
+    const { data, error } = await this.client
+      .from("articles")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível excluir o artigo.");
+    if (!data) throw new Error("Artigo não encontrado ou já excluído.");
   }
 }
 
@@ -326,12 +417,135 @@ export class SupabaseDonationRepository implements DonationRepository {
   constructor(private readonly client: SupabaseClient = createSupabaseServerClient()) {}
 
   async list(options?: Pagination) {
-    let query = this.client.from("donations").select("*").order("created_at", { ascending: false });
+    let query = this.client
+      .from("donations")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
     if (options?.limit) query = query.limit(options.limit);
     if (options?.offset) query = query.range(options.offset, options.offset + (options.limit ?? 20) - 1);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
     return ((data ?? []) as unknown as DonationRow[]).map(mapDonation);
+  }
+
+  async listHistoryPage(input: {
+    limit: number;
+    cursor?: DonationHistoryCursor | null;
+    direction?: "next" | "previous";
+  }): Promise<DonationHistoryPage> {
+    const limit = Number.isSafeInteger(input.limit)
+      ? Math.max(1, Math.min(25, input.limit))
+      : 25;
+    const direction = input.direction ?? "next";
+    const ascending = direction === "previous";
+    let query = this.client.from("donations").select("*");
+
+    if (input.cursor) {
+      const operator = ascending ? "gt" : "lt";
+      query = query.or(
+        `created_at.${operator}.${input.cursor.createdAt},and(created_at.eq.${input.cursor.createdAt},id.${operator}.${input.cursor.id})`,
+      );
+    }
+
+    const { data, error } = await query
+      .order("created_at", { ascending })
+      .order("id", { ascending })
+      .limit(limit + 1);
+    if (error) {
+      console.error("[donations] history page lookup failed", {
+        operation: "list_donation_history_page",
+        errorCode: error.code,
+      });
+      throw new Error("Não foi possível carregar esta página do histórico.");
+    }
+
+    const rows = (data ?? []) as unknown as DonationRow[];
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    if (direction === "previous") pageRows.reverse();
+    return {
+      donations: pageRows.map(mapDonation),
+      hasMore,
+    };
+  }
+
+  async getAdminSummary(): Promise<DonationAdminSummary> {
+    const { data, error } = await this.client.rpc("get_donation_admin_summary");
+    if (error) {
+      console.error("[donations] admin summary lookup failed", {
+        operation: "get_donation_admin_summary",
+        errorCode: error.code,
+      });
+      throw new Error("Não foi possível carregar os indicadores de doações.");
+    }
+
+    const result = z.object({
+      totalRaised: z.number().finite(),
+      confirmedCount: z.number().int().nonnegative(),
+      pendingCount: z.number().int().nonnegative(),
+    }).safeParse(data);
+    if (!result.success) {
+      throw new Error("O Supabase retornou indicadores de doações inválidos.");
+    }
+    return result.data;
+  }
+
+  async findCampaignDeletionPayments(campaignId: string): Promise<CampaignDeletionPayment[]> {
+    const [donations, attempts] = await Promise.all([
+      this.client
+        .from("donations")
+        .select("id,payment_status,attempt_status,gateway_checkout_id,gateway_payment_id")
+        .eq("campaign_id", campaignId),
+      this.client
+        .from("donation_attempts")
+        .select("id,payment_status,attempt_status,gateway_checkout_id,gateway_payment_id")
+        .eq("campaign_id", campaignId),
+    ]);
+    if (donations.error || attempts.error) {
+      console.error("[donations] campaign payment lookup failed", {
+        campaignId,
+        donationErrorCode: donations.error?.code,
+        attemptErrorCode: attempts.error?.code,
+      });
+      throw new Error("Não foi possível verificar os pagamentos vinculados à campanha.");
+    }
+
+    const results = new Map<string, CampaignDeletionPayment>();
+    for (const row of (donations.data ?? []) as unknown as CampaignDeletionDonationRow[]) {
+      results.set(row.id, mergeDeletionPayment(results.get(row.id), {
+        donationId: row.id,
+        paymentStatus: row.payment_status,
+        attemptStatus: row.attempt_status,
+        checkoutId: row.gateway_checkout_id,
+        paymentId: row.gateway_payment_id,
+      }));
+    }
+    for (const row of (attempts.data ?? []) as unknown as CampaignDeletionAttemptRow[]) {
+      results.set(row.id, mergeDeletionPayment(results.get(row.id), {
+        donationId: row.id,
+        paymentStatus: row.payment_status,
+        attemptStatus: row.attempt_status,
+        checkoutId: row.gateway_checkout_id,
+        paymentId: row.gateway_payment_id,
+      }));
+    }
+    return [...results.values()];
+  }
+
+  async confirmCampaignPaymentCancellation(donationId: string) {
+    const { error } = await this.client.rpc("confirm_campaign_payment_cancellation", {
+      p_donation_id: donationId,
+    });
+    if (error) {
+      if (error.message.includes("campaign_payment_processed")) {
+        throw new Error("O pagamento foi processado durante a operação. O histórico foi preservado e a campanha não foi excluída.");
+      }
+      if (error.message.includes("campaign_payment_in_progress")) {
+        throw new Error("Há uma tentativa de pagamento em andamento. O registro foi preservado.");
+      }
+      throw new Error("O Asaas confirmou o cancelamento, mas não foi possível atualizar o registro local. A campanha foi preservada.");
+    }
   }
 
   async findById(id: string) {
@@ -527,6 +741,20 @@ export class SupabaseDonationRepository implements DonationRepository {
       .from("donations")
       .update({ gateway_checkout_id: checkoutId })
       .eq("id", id);
+    if (error) throw new Error(error.message);
+  }
+
+  async deletePendingByCampaignId(campaignId: string) {
+    const { error } = await this.client
+      .from("donations")
+      .delete()
+      .eq("campaign_id", campaignId)
+      .eq("payment_status", "PENDING");
+    if (error) throw new Error(error.message);
+  }
+
+  async deleteByCampaignId(campaignId: string) {
+    const { error } = await this.client.from("donations").delete().eq("campaign_id", campaignId);
     if (error) throw new Error(error.message);
   }
 }

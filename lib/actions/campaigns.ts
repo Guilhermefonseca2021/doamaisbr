@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { AsaasRequestError, cancelActiveCheckout, cancelPendingPayment } from "@/lib/asaas/client";
 import { CampaignService } from "@/lib/services/campaign-service";
 import { repositories } from "@/lib/repositories";
 
@@ -53,14 +54,75 @@ export async function updateCampaign(id: string, input: CampaignFormInput) {
   }
 }
 
-export async function deleteCampaign(id: string) {
+export async function deleteCampaign(
+  id: string,
+): Promise<{ success: true; message: string } | { error: string }> {
   const service = new CampaignService(repositories.campaigns);
   try {
-    await service.delete(id);
+    const campaign = await repositories.campaigns.findById(id);
+    if (!campaign) return { error: "A campanha não foi encontrada ou já foi excluída." };
+
+    if (campaign.status === "PUBLISHED") {
+      await service.update(id, { status: "DRAFT" });
+      revalidatePath("/admin/campanhas");
+      revalidatePath("/campanhas");
+      revalidatePath("/");
+      revalidatePath(`/campanhas/${campaign.slug}`);
+    }
+
+    const payments = await repositories.donations.findCampaignDeletionPayments(id);
+    const closedPaymentIds: string[] = [];
+
+    for (const payment of payments) {
+      if (payment.attemptStatus === "CREATING") {
+        return {
+          error: "Há uma tentativa de pagamento em andamento. A campanha foi despublicada, mas não foi excluída. Aguarde a conclusão da tentativa e tente novamente.",
+        };
+      }
+
+      if (payment.attemptStatus === "REJECTED") {
+        closedPaymentIds.push(payment.donationId);
+        continue;
+      }
+
+      if (payment.paymentStatus === "PENDING" || payment.paymentStatus === "OVERDUE") {
+        if (payment.checkoutId) {
+          await cancelActiveCheckout(payment.checkoutId, payment.donationId);
+        } else if (payment.paymentId) {
+          await cancelPendingPayment(payment.paymentId, payment.donationId);
+        } else {
+          return {
+            error: "Não foi possível localizar a cobrança pendente no Asaas. A campanha foi despublicada, mas os registros foram mantidos por segurança.",
+          };
+        }
+
+        await repositories.donations.confirmCampaignPaymentCancellation(payment.donationId);
+        closedPaymentIds.push(payment.donationId);
+        continue;
+      }
+
+      if (payment.paymentStatus === "CANCELLED" || payment.paymentStatus === "EXPIRED") {
+        closedPaymentIds.push(payment.donationId);
+      }
+    }
+
+    await service.delete(id, closedPaymentIds);
     revalidatePath("/admin/campanhas");
-    return { success: true };
+    revalidatePath("/campanhas");
+    revalidatePath("/");
+    revalidatePath(`/campanhas/${campaign.slug}`);
+    return { success: true, message: "Campanha excluída com sucesso." };
   } catch (caught) {
-    return { error: caught instanceof Error ? caught.message : "Erro ao excluir campanha." };
+    console.error("[admin] campaign deletion failed", {
+      campaignId: id,
+      errorName: caught instanceof Error ? caught.name : "UnknownError",
+    });
+    const error = caught instanceof AsaasRequestError
+      ? `A campanha foi despublicada, mas não foi excluída porque o Asaas não confirmou o cancelamento. ${caught.message}`
+      : caught instanceof Error
+        ? caught.message
+        : "Não foi possível excluir a campanha.";
+    return { error };
   }
 }
 
@@ -143,4 +205,38 @@ export async function toggleCampaignFeaturedFormAction(formData: FormData) {
   const id = formData.get("id") as string;
   const featured = formData.get("featured") === "true";
   await toggleCampaignFeatured(id, featured);
+}
+
+export async function deleteCampaignsBulk(formData: FormData) {
+  const ids = (formData.get("ids") as string ?? "").split(",").filter(Boolean);
+  if (ids.length === 0) {
+    return { error: { formErrors: ["Nenhuma campanha selecionada."] } };
+  }
+
+  for (const id of ids) {
+    // 1. Despublica a campanha (exigência do banco para exclusão segura)
+    await repositories.campaigns.update(id, { status: "DRAFT" });
+    // 2. Remove apenas doações pendentes da campanha (mantém pagas no histórico)
+    await repositories.donations.deletePendingByCampaignId(id);
+    // 3. Depois remove a campanha (doações pagas ficam com campaign_id null no histórico)
+    await repositories.campaigns.delete(id);
+  }
+
+  revalidatePath("/admin/campanhas");
+  return { success: true, deleted: ids.length };
+}
+
+export async function deleteCampaignById(id: string) {
+  // 1. Despublica a campanha (exigência do banco para exclusão segura)
+  await repositories.campaigns.update(id, { status: "DRAFT" });
+  // 2. Remove apenas doações pendentes da campanha (mantém pagas no histórico)
+  await repositories.donations.deletePendingByCampaignId(id);
+  // 3. Depois remove a campanha
+  await repositories.campaigns.delete(id);
+  revalidatePath("/admin/campanhas");
+  return { success: true as const, message: "Campanha excluída com sucesso." };
+}
+
+export async function deleteCampaignsBulkFormAction(formData: FormData): Promise<void> {
+  await deleteCampaignsBulk(formData);
 }

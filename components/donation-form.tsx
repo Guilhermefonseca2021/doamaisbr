@@ -644,11 +644,11 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
           />
           <label htmlFor="acceptTerms" className="text-sm leading-6">
             Li e aceito os{" "}
-            <Link href="/termos" className="font-semibold text-emerald-700 hover:underline">
+            <Link href="/termos-de-uso" className="font-semibold text-emerald-700 hover:underline">
               Termos de uso
             </Link>{" "}
             e a{" "}
-            <Link href="/privacidade" className="font-semibold text-emerald-700 hover:underline">
+            <Link href="/politica-de-privacidade" className="font-semibold text-emerald-700 hover:underline">
               Política de privacidade
             </Link>
             .
