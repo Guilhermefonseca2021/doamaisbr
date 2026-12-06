@@ -106,7 +106,7 @@ export async function createArticleFormAction(formData: FormData) {
   if ("formErrors" in (result.error ?? {})) {
     return { error: result.error };
   }
-  redirect("/admin/artigos");
+  redirect("/admin/artigos?success=created");
 }
 
 export async function updateArticleFormAction(formData: FormData) {
@@ -126,12 +126,13 @@ export async function updateArticleFormAction(formData: FormData) {
   if ("formErrors" in (result.error ?? {})) {
     return { error: result.error, id };
   }
-  redirect("/admin/artigos");
+  redirect("/admin/artigos?success=updated");
 }
 
 export async function deleteArticleFormAction(formData: FormData) {
   const id = formData.get("id") as string;
   await deleteArticle(id);
+  redirect("/admin/artigos?success=deleted");
 }
 
 export async function toggleArticleStatusFormAction(formData: FormData) {

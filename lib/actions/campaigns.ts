@@ -166,7 +166,7 @@ export async function createCampaignFormAction(formData: FormData) {
   if ("formErrors" in (result.error ?? {})) {
     return { error: result.error };
   }
-  redirect("/admin/campanhas");
+  redirect("/admin/campanhas?success=created");
 }
 
 export async function updateCampaignFormAction(formData: FormData) {
@@ -187,7 +187,7 @@ export async function updateCampaignFormAction(formData: FormData) {
   if ("formErrors" in (result.error ?? {})) {
     return { error: result.error, id };
   }
-  redirect("/admin/campanhas");
+  redirect("/admin/campanhas?success=updated");
 }
 
 export async function toggleCampaignStatusFormAction(formData: FormData) {
@@ -239,4 +239,5 @@ export async function deleteCampaignById(id: string) {
 
 export async function deleteCampaignsBulkFormAction(formData: FormData): Promise<void> {
   await deleteCampaignsBulk(formData);
+  redirect("/admin/campanhas?success=deleted");
 }

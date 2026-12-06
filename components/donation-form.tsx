@@ -21,11 +21,13 @@ type PixDetails = {
 
 type ActiveAttempt = {
   donationId: string;
-  method: "PIX" | "CREDIT_CARD";
+  method: "PIX" | "PIX_PENDING_QR" | "CREDIT_CARD";
   paymentStatus: PaymentStatus;
   attemptStatus: "CREATING" | "READY" | "REJECTED" | "UNKNOWN";
   pix: PixDetails | null;
   checkoutUrl: string | null;
+  qrPending: boolean;
+  qrMessage: string | null;
 };
 
 type DonationFormProps = {
@@ -93,7 +95,18 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
         setAttemptKey(key);
         if (!result) return;
         if (!("error" in result)) {
-          const resumed: ActiveAttempt = result.method === "PIX"
+          const resumed: ActiveAttempt = result.method === "PIX_PENDING_QR"
+            ? {
+                donationId: result.donationId,
+                method: "PIX_PENDING_QR",
+                paymentStatus: result.paymentStatus,
+                attemptStatus: "READY",
+                pix: null,
+                checkoutUrl: null,
+                qrPending: true,
+                qrMessage: result.message ?? "Aguardando dados do Pix...",
+              }
+            : result.method === "PIX"
             ? {
                 donationId: result.donationId,
                 method: "PIX",
@@ -101,6 +114,8 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
                 attemptStatus: "READY",
                 pix: result.pix,
                 checkoutUrl: null,
+                qrPending: false,
+                qrMessage: null,
               }
             : {
                 donationId: result.donationId,
@@ -109,20 +124,30 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
                 attemptStatus: "READY",
                 pix: null,
                 checkoutUrl: result.checkoutUrl,
+                qrPending: false,
+                qrMessage: null,
               };
           setActiveAttempt(resumed);
+          setServerError(resumed.qrMessage ?? null);
         } else if (
           result.donationId &&
           result.attemptStatus &&
           result.attemptStatus !== "REJECTED"
         ) {
+          const resultMethod = result.method as
+            | "PIX"
+            | "PIX_PENDING_QR"
+            | "CREDIT_CARD"
+            | undefined;
           setActiveAttempt({
             donationId: result.donationId,
-            method: result.method ?? "PIX",
+            method: resultMethod === "PIX_PENDING_QR" ? "PIX_PENDING_QR" : (resultMethod ?? "PIX"),
             paymentStatus: "PENDING",
             attemptStatus: result.attemptStatus,
             pix: null,
             checkoutUrl: null,
+            qrPending: resultMethod === "PIX_PENDING_QR",
+            qrMessage: resultMethod === "PIX_PENDING_QR" ? result.error.formErrors.join(" ") : null,
           });
           setServerError(result.error.formErrors.join(" "));
         } else if ("error" in result) {
@@ -142,7 +167,9 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
   }, [keyStorageName]);
 
   const activeDonationId = activeAttempt?.donationId;
-  const shouldPollStatus = activeAttempt?.paymentStatus === "PENDING";
+  const shouldPollStatus =
+    activeAttempt?.paymentStatus === "PENDING" ||
+    activeAttempt?.method === "PIX_PENDING_QR";
   useEffect(() => {
     const donationId = activeDonationId;
     if (typeof donationId !== "string" || !shouldPollStatus) return;
@@ -223,13 +250,20 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
       setServerError([...formErrors, ...fieldErrors].join(" ") || "Erro ao processar a doação.");
 
       if (result.donationId && result.attemptStatus && result.attemptStatus !== "REJECTED") {
+        const resultMethod = result.method as
+          | "PIX"
+          | "PIX_PENDING_QR"
+          | "CREDIT_CARD"
+          | undefined;
         const pending: ActiveAttempt = {
           donationId: result.donationId,
-          method: result.method ?? "PIX",
+          method: resultMethod === "PIX_PENDING_QR" ? "PIX_PENDING_QR" : (resultMethod ?? "PIX"),
           paymentStatus: "PENDING",
           attemptStatus: result.attemptStatus,
           pix: null,
           checkoutUrl: null,
+          qrPending: resultMethod === "PIX_PENDING_QR",
+          qrMessage: resultMethod === "PIX_PENDING_QR" ? result.error.formErrors.join(" ") : null,
         };
         setActiveAttempt(pending);
       }
@@ -237,7 +271,18 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
       return;
     }
 
-    const active: ActiveAttempt = result.method === "PIX"
+    const active: ActiveAttempt = result.method === "PIX_PENDING_QR"
+      ? {
+          donationId: result.donationId,
+          method: "PIX_PENDING_QR",
+          paymentStatus: result.paymentStatus,
+          attemptStatus: "READY",
+          pix: null,
+          checkoutUrl: null,
+          qrPending: true,
+          qrMessage: result.message ?? "Aguardando dados do Pix...",
+        }
+      : result.method === "PIX"
       ? {
           donationId: result.donationId,
           method: "PIX",
@@ -245,6 +290,8 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
           attemptStatus: "READY",
           pix: result.pix,
           checkoutUrl: null,
+          qrPending: false,
+          qrMessage: null,
         }
       : {
           donationId: result.donationId,
@@ -253,9 +300,11 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
           attemptStatus: "READY",
           pix: null,
           checkoutUrl: result.checkoutUrl,
+          qrPending: false,
+          qrMessage: null,
         };
     setActiveAttempt(active);
-    setServerError(null);
+    setServerError(active.qrMessage ?? null);
     if (active.method === "CREDIT_CARD" && active.checkoutUrl) {
       window.location.assign(active.checkoutUrl);
     }
@@ -384,6 +433,23 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
           </div>
         )}
 
+        {activeAttempt.method === "PIX_PENDING_QR" && !paymentCompleted && (
+          <div className="flex flex-col items-center gap-4 rounded-xl bg-amber-50 p-5">
+            <h3 className="text-center text-lg font-bold text-[#18332c]">Pix em andamento</h3>
+            <p className="text-center text-sm text-amber-900" role="status" aria-live="polite">
+              {activeAttempt.qrMessage ?? "A cobrança Pix foi criada, mas o QR Code ainda não está disponível."}
+            </p>
+            <button
+              type="button"
+              onClick={continueAttempt}
+              disabled={isPending}
+              className="w-full rounded-full border border-amber-950/20 px-6 py-3 font-bold text-amber-900 disabled:opacity-60"
+            >
+              {isPending ? "Consultando..." : "Carregar dados do Pix"}
+            </button>
+          </div>
+        )}
+
         {activeAttempt.method === "CREDIT_CARD" && activeAttempt.checkoutUrl && !paymentCompleted && (
           <button
             type="button"
@@ -417,10 +483,11 @@ export function DonationForm({ campaignId, campaignSlug, campaignTitle }: Donati
         {statusError && <p className="text-sm text-red-700" role="alert">{statusError}</p>}
         {serverError && <p className="text-sm text-red-700" role="alert">{serverError}</p>}
 
-        {activeAttempt.method === "PIX" &&
+        {(activeAttempt.method === "PIX" || activeAttempt.method === "PIX_PENDING_QR") &&
           !activeAttempt.pix &&
           activeAttempt.attemptStatus === "READY" &&
-          !paymentConfirmed && (
+          !paymentConfirmed &&
+          !activeAttempt.qrPending && (
             <button
               type="button"
               onClick={continueAttempt}

@@ -44,23 +44,36 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
             <h1 className="mt-8 text-4xl font-bold">{campaign.title}</h1>
             <p className="mt-5 text-lg leading-8 text-[#60716b]">{campaign.description}</p>
             <h2 className="mt-10 text-2xl font-bold">Nossa história</h2>
-            <p className="mt-4 leading-8 text-[#60716b]">Este texto é provisório e será substituído pelo conteúdo completo cadastrado no painel administrativo. Ele demonstra a estrutura de história, atualizações e transparência da campanha.</p>
+            <div className="mt-4 leading-8 text-[#60716b] whitespace-pre-line">
+              {campaign.content || "Esta campanha ainda não possui uma história detalhada cadastrada. Entre em contato com o administrador para mais informações."}
+            </div>
           </article>
           <aside className="h-fit rounded-[1.5rem] border border-emerald-950/10 bg-white p-6 lg:sticky lg:top-28">
-            <p className="text-3xl font-bold">{currency.format(campaign.netRaisedAmount)}</p>
-            <p className="mt-1 text-sm text-[#60716b]">
-              estimativa líquida de uma meta de {currency.format(campaign.goalAmount)}
-            </p>
-            <p className="mt-3 text-xs leading-5 text-[#60716b]">
-              Para esta estimativa, os primeiros R$ 500 são considerados integralmente. Sobre o excedente, 30% é reservado para tributos e custos operacionais da plataforma, incluindo manutenção, marketing e equipe.
-            </p>
-            <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#e8ede7]">
-              <div className="h-full rounded-full bg-[#ef8e61]" style={{ width: `${progress}%` }} />
+            <div className="space-y-5">
+              <div>
+                <p className="text-3xl font-bold text-[#18332c]">{currency.format(campaign.netRaisedAmount)}</p>
+                <p className="mt-1 text-sm text-[#60716b]">Arrecadado de {currency.format(campaign.goalAmount)}</p>
+              </div>
+
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e8ede7]">
+                <div className="h-full rounded-full bg-[#ef8e61]" style={{ width: `${progress}%` }} />
+              </div>
+
+              <p className="text-sm leading-6 text-[#18332c] font-medium">
+                Cada contribuição faz a diferença. Sua doação ajuda a transformar vidas e levar esperança a quem mais precisa.
+              </p>
+
+              <div className="flex items-center gap-2 mt-3">
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded">
+                  Pagamento seguro
+                </span>
+                <span className="text-xs text-[#60716b]">Processado pelo intermediador de pagamentos</span>
+              </div>
+
+              <Link href={`/campanhas/${slug}/doar`} className="mt-4 block w-full rounded-full bg-[#ef8e61] px-5 py-4 font-bold text-white text-center transition hover:bg-[#df7d50]">
+                Fazer uma doação
+              </Link>
             </div>
-            <Link href={`/campanhas/${slug}/doar`} className="mt-6 block w-full rounded-full bg-[#ef8e61] px-5 py-4 font-bold text-white text-center transition hover:bg-[#df7d50]">
-              Fazer uma doação
-            </Link>
-            <p className="mt-4 text-center text-xs leading-5 text-[#60716b]">Checkout seguro fornecido pelo intermediador de pagamentos.</p>
           </aside>
         </div>
       </main>

@@ -40,6 +40,15 @@ type DonationActionSuccess =
     }
   | {
       success: true;
+      method: "PIX_PENDING_QR";
+      donationId: string;
+      paymentStatus: DonationAttempt["paymentStatus"];
+      pix: null;
+      qrPending: true;
+      message: string;
+    }
+  | {
+      success: true;
       method: "CREDIT_CARD";
       donationId: string;
       paymentStatus: DonationAttempt["paymentStatus"];
@@ -139,12 +148,22 @@ async function getReadyResult(
       status: caught instanceof AsaasRequestError ? caught.status : undefined,
       errorCode: caught instanceof AsaasRequestError ? caught.code : undefined,
     });
-    return failure(
-      caught instanceof AsaasRequestError && caught.outcome === "rejected"
-        ? `A cobrança Pix foi criada, mas o Asaas não gerou o QR Code: ${caught.message}`
-        : "A cobrança Pix foi criada, mas os dados para pagamento ainda não estão disponíveis. Tente continuar a tentativa em instantes.",
-      { donationId: attempt.donationId, attemptStatus: attempt.attemptStatus, method: paymentMethod },
-    );
+
+    // O pagamento Pix já existe no Asaas, mas o QR Code ainda não está disponível.
+    // Retornamos um estado pendente para que o frontend possa continuar fazendo
+    // polling sem perder a tentativa. A mensagem permanece clara para o usuário.
+    return {
+      success: true,
+      method: "PIX_PENDING_QR",
+      donationId: attempt.donationId,
+      paymentStatus: attempt.paymentStatus,
+      pix: null,
+      qrPending: true,
+      message:
+        caught instanceof AsaasRequestError && caught.outcome === "rejected"
+          ? `A cobrança Pix foi criada, mas o Asaas não gerou o QR Code: ${caught.message}`
+          : "A cobrança Pix foi criada, mas os dados para pagamento ainda não estão disponíveis. Tente continuar a tentativa em instantes.",
+    };
   }
 }
 

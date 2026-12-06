@@ -11,18 +11,19 @@ const sections = [
   { id: "dados-coletados", title: "3. Quais dados coletamos" },
   { id: "finalidade", title: "4. Finalidade do tratamento" },
   { id: "asaas", title: "5. Processamento de pagamentos — Asaas" },
-  { id: "supabase", title: "6. Armazenamento — Supabase" },
-  { id: "compartilhamento", title: "7. Compartilhamento de dados" },
-  { id: "cookies", title: "8. Cookies e tecnologias semelhantes" },
-  { id: "seguranca", title: "9. Segurança das informações" },
-  { id: "retencao", title: "10. Retenção e exclusão" },
-  { id: "direitos", title: "11. Direitos dos titulares" },
-  { id: "transferencia", title: "12. Transferência internacional" },
-  { id: "criancas", title: "13. Dados de crianças e adolescentes" },
-  { id: "marketing", title: "14. Comunicações e marketing" },
-  { id: "incidentes", title: "15. Incidentes de segurança" },
-  { id: "alteracoes", title: "16. Alterações da política" },
-  { id: "contato", title: "17. Contato e solicitações LGPD" },
+  { id: "transparencia", title: "6. Transparência e prestação de contas" },
+  { id: "supabase", title: "7. Armazenamento — Supabase" },
+  { id: "compartilhamento", title: "8. Compartilhamento de dados" },
+  { id: "cookies", title: "9. Cookies e tecnologias semelhantes" },
+  { id: "seguranca", title: "10. Segurança das informações" },
+  { id: "retencao", title: "11. Retenção e exclusão" },
+  { id: "direitos", title: "12. Direitos dos titulares" },
+  { id: "transferencia", title: "13. Transferência internacional" },
+  { id: "criancas", title: "14. Dados de crianças e adolescentes" },
+  { id: "marketing", title: "15. Comunicações e marketing" },
+  { id: "incidentes", title: "16. Incidentes de segurança" },
+  { id: "alteracoes", title: "17. Alterações da política" },
+  { id: "contato", title: "18. Contato e solicitações LGPD" },
 ];
 
 export default function PrivacyPage() {
@@ -135,6 +136,42 @@ export default function PrivacyPage() {
           </ul>
           <p>
             O doador deve consultar a política de privacidade oficial do Asaas para saber como seus dados são tratados pelo provedor.
+          </p>
+        </section>
+
+        <section id="transparencia">
+          <h2>6. Transparência e prestação de contas</h2>
+          <p>
+            A plataforma está comprometida com a transparência em todas as etapas do processo de doação. Abaixo, apresentamos de forma clara como os valores são apurados, taxas de pagamento, custos operacionais e valores efetivamente destinados às campanhas.
+          </p>
+          <ul>
+            <li>
+              <span className="font-semibold">Recebimento dos recursos:</span> o dinheiro das doações é recebido diretamente pela conta do intermediador de pagamentos (Asaas) pertencente ao proprietário do projeto. A plataforma não custodia, recebe ou movimenta dinheiro em nome de terceiros.
+            </li>
+            <li>
+              <span className="font-semibold">Valores arrecadados:</span> consideram somente doações com status confirmado (<span className="font-semibold">CONFIRMED</span> ou <span className="font-semibold">RECEIVED</span>) pelo intermediador de pagamentos, registrados no banco de dados da plataforma.
+            </li>
+            <li>
+              <span className="font-semibold">Doações pendentes:</span> doações ainda em análise pelo intermediador de pagamentos (<span className="font-semibold">PENDING</span>), que não são contabilizadas como arrecadadas até a confirmação do pagamento.
+            </li>
+            <li>
+              <span className="font-semibold">Doações não concluídas:</span> doações canceladas, expiradas ou estornadas não são incluídas no total arrecadado.
+            </li>
+            <li>
+              <span className="font-semibold">Taxas de pagamento:</span> o intermediador de pagamentos (Asaas) pode cobrar taxas sobre cada transação, conforme suas próprias tabelas de preços. Essas taxas são descontadas do valor bruto da doação antes do repasse ao beneficiário.
+            </li>
+            <li>
+              <span className="font-semibold">Custos operacionais:</span> a plataforma pode reter percentuais para cobrir custos de manutenção, hospedagem, desenvolvimento e suporte operacional. Esses valores são definidos pelo proprietário do projeto e não são repassados às campanhas beneficiárias.
+            </li>
+            <li>
+              <span className="font-semibold">Valores destinados às campanhas:</span> o valor efetivamente destinado a cada campanha é o total arrecadado confirmado, deduzido das taxas do intermediador de pagamentos e dos custos operacionais aplicáveis, conforme definido pelo proprietário do projeto.
+            </li>
+            <li>
+              <span className="font-semibold">Dados de cartão:</span> a plataforma não armazena números completos de cartões, códigos de segurança ou credenciais financeiras. Esses dados são tratados exclusivamente pelo intermediador de pagamentos.
+            </li>
+          </ul>
+          <p>
+            Para consultar os valores atualizados de arrecadação, doações confirmadas e pendentes, acesse o painel administrativo da plataforma. Todas as informações financeiras são reais e vinculadas ao banco de dados do sistema.
           </p>
         </section>
 

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ArticleService } from "@/lib/services/article-service";
 import { repositories } from "@/lib/repositories";
 import ArticlesTable from "@/components/admin/articles-table";
+import { PageToast } from "@/components/ui/page-toast";
 
 export const dynamic = "force-dynamic";
 
-export default async function ArticlesPage() {
+export default async function ArticlesPage({ searchParams }: { searchParams: { success?: string } }) {
   const articleService = new ArticleService(repositories.articles);
   const articles = await articleService.list();
 
@@ -22,6 +23,7 @@ export default async function ArticlesPage() {
       </div>
 
       <ArticlesTable articles={articles} />
+      <PageToast success={searchParams.success} />
     </div>
   );
 }

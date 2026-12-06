@@ -2,10 +2,11 @@ import Link from "next/link";
 import { CampaignService } from "@/lib/services/campaign-service";
 import { repositories } from "@/lib/repositories";
 import CampaignsTable from "@/components/admin/campaigns-table";
+import { PageToast } from "@/components/ui/page-toast";
 
 export const dynamic = "force-dynamic";
 
-export default async function CampaignsPage() {
+export default async function CampaignsPage({ searchParams }: { searchParams: { success?: string } }) {
   const campaignService = new CampaignService(repositories.campaigns);
   const campaigns = await campaignService.list();
 
@@ -22,6 +23,7 @@ export default async function CampaignsPage() {
       </div>
 
       <CampaignsTable campaigns={campaigns} />
+      <PageToast success={searchParams.success} />
     </div>
   );
 }
