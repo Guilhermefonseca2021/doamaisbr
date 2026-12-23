@@ -1,0 +1,51 @@
+diff --git a/app/termos-de-uso/page.tsx b/app/termos-de-uso/page.tsx
+index 1d9e06d..05885e9 100644
+--- a/app/termos-de-uso/page.tsx
++++ b/app/termos-de-uso/page.tsx
+@@ -100,6 +100,7 @@ export default function TermsPage() {
+           </p>
+           <p>
+             É proibido:
++          </p>
+             <ul>
+               <li>Informar identidade falsa;</li>
+               <li>Usar dados de terceiros sem autorização;</li>
+@@ -107,7 +108,6 @@ export default function TermsPage() {
+               <li>Tentar manipular campanhas ou valores arrecadados;</li>
+               <li>Utilizar a plataforma para atividades ilícitas.</li>
+             </ul>
+-          </p>
+         </section>
+ 
+         <section id="campanhas">
+@@ -165,6 +165,7 @@ export default function TermsPage() {
+           <h2>10. Cancelamentos, estornos e reembolsos</h2>
+           <p>
+             Solicitações de cancelamento, contestação e reembolso serão analisadas conforme:
++          </p>
+             <ul>
+               <li>A legislação aplicável;</li>
+               <li>O meio de pagamento utilizado;</li>
+@@ -172,7 +173,6 @@ export default function TermsPage() {
+               <li>As regras do provedor financeiro;</li>
+               <li>A existência de indícios de fraude ou erro.</li>
+             </ul>
+-          </p>
+           <p>
+             Esta página não estabelece renúncia genérica a direitos legais do doador. Cada caso será avaliado individualmente.
+           </p>
+@@ -208,13 +208,13 @@ export default function TermsPage() {
+           <h2>13. Suspensão e encerramento</h2>
+           <p>
+             Uma conta, campanha ou funcionalidade poderá ser suspensa ou removida nas seguintes situações:
++          </p>
+             <ul>
+               <li>Suspeitas fundamentadas de fraude;</li>
+               <li>Determinações legais ou judiciais;</li>
+               <li>Violações destes Termos de Uso;</li>
+               <li>Atividades que coloquem em risco a segurança da plataforma ou de seus usuários.</li>
+             </ul>
+-          </p>
+           <p>
+             Quando possível, será feita comunicação ao usuário, e registros necessários serão preservados conforme obrigações legais.
+           </p>

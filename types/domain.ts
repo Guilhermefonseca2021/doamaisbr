@@ -7,6 +7,7 @@ export type Campaign = {
   description: string;
   content: string;
   coverImage: string | null;
+  pixKey: string | null;
   goalAmount: number;
   netRaisedAmount: number;
   status: PublicationStatus;

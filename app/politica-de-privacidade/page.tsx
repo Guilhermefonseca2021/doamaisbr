@@ -32,14 +32,14 @@ export default function PrivacyPage() {
       <Header />
       <LegalDocument
         title="Política de Privacidade e Proteção de Dados"
-        subtitle="Doe Mais — Plataforma de Doações"
+        subtitle="Movidos pela Fé — Plataforma de Doações"
         sections={sections}
         lastUpdated="04 de dezembro de 2026"
       >
         <section id="introducao">
           <h2>1. Introdução</h2>
           <p>
-            A plataforma Doe Mais está comprometida com a privacidade, a transparência e a proteção dos dados pessoais de seus usuários. Esta Política de Privacidade explica como coletamos, utilizamos, armazenamos, compartilhamos, protegemos e eliminamos dados pessoais, em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
+            A plataforma Movidos pela Fé está comprometida com a privacidade, a transparência e a proteção dos dados pessoais de seus usuários. Esta Política de Privacidade explica como coletamos, utilizamos, armazenamos, compartilhamos, protegemos e eliminamos dados pessoais, em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).
           </p>
         </section>
 
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           <h2>2. Quem é responsável pelo tratamento</h2>
           <p>
             O controlador dos dados pessoais coletados na plataforma é:<br/>
-            <strong>Nome da plataforma:</strong> Doe Mais<br/>
+            <strong>Nome da plataforma:</strong> Movidos pela Fé<br/>
             <strong>Razão social:</strong> [PREENCHER RAZÃO SOCIAL]<br/>
             <strong>CNPJ:</strong> [PREENCHER CNPJ]<br/>
             <strong>Endereço:</strong> [PREENCHER ENDEREÇO]<br/>

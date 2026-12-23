@@ -3,8 +3,8 @@ import type { ArticleRepository } from "@/lib/repositories/contracts";
 export class ArticleService {
   constructor(private readonly articles: ArticleRepository) {}
 
-  list() {
-    return this.articles.list();
+  list(options?: { limit?: number; offset?: number }) {
+    return this.articles.list(options);
   }
 
   listPublished() {

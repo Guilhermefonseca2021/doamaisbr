@@ -13,6 +13,7 @@ const campaignSchema = z.object({
   description: z.string().min(1, "A descrição é obrigatória."),
   content: z.string().optional(),
   coverImage: z.string().optional().nullable(),
+  pixKey: z.string().trim().max(200).optional().nullable(),
   goalAmount: z.coerce.number().positive("A meta deve ser maior que zero."),
   status: z.enum(["DRAFT", "PUBLISHED"]),
   featured: z.boolean().default(false),

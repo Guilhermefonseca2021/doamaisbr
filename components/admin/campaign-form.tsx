@@ -13,10 +13,12 @@ type CampaignFormProps = {
 export function CampaignForm({ campaignId, initialData }: CampaignFormProps) {
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   async function handleSubmit(formData: FormData) {
     setServerError(null);
+    setSuccess(null);
 
     let finalCoverImage = (formData.get("coverImage") as string) || undefined;
 
@@ -36,6 +38,7 @@ export function CampaignForm({ campaignId, initialData }: CampaignFormProps) {
       description: formData.get("description") as string,
       content: (formData.get("content") as string) || "",
       coverImage: finalCoverImage ?? (initialData?.coverImage ?? undefined),
+      pixKey: (formData.get("pixKey") as string)?.trim() || null,
       goalAmount: Number(formData.get("goalAmount")),
       status: (formData.get("status") as "DRAFT" | "PUBLISHED") ?? "DRAFT",
       featured: formData.get("featured") === "on",
@@ -47,11 +50,15 @@ export function CampaignForm({ campaignId, initialData }: CampaignFormProps) {
         const result = await updateCampaign(campaignId, input);
         if ("error" in result && result.error && "formErrors" in result.error) {
           setServerError(result.error.formErrors.join(" "));
+        } else {
+          setSuccess(input.status === "PUBLISHED" ? "Campanha publicada com sucesso!" : "Campanha salva como rascunho.");
         }
       } else {
         const result = await createCampaign(input);
         if ("error" in result && result.error && "formErrors" in result.error) {
           setServerError(result.error.formErrors.join(" "));
+        } else {
+          setSuccess(input.status === "PUBLISHED" ? "Campanha publicada com sucesso!" : "Campanha salva como rascunho.");
         }
       }
     });
@@ -156,6 +163,21 @@ export function CampaignForm({ campaignId, initialData }: CampaignFormProps) {
         )}
       </div>
 
+      <div>
+        <label className="block text-sm font-bold mb-1" htmlFor="pixKey">
+          Chave Pix fixa desta campanha
+        </label>
+        <input
+          id="pixKey"
+          name="pixKey"
+          type="text"
+          placeholder="E-mail, telefone, CPF/CNPJ ou chave aleatória"
+          defaultValue={initialData?.pixKey ?? ""}
+          className="h-12 w-full rounded-xl border border-emerald-950/15 px-4 focus:ring-2 focus:ring-emerald-500"
+        />
+        <p className="mt-1 text-xs text-[#60716b]">Opcional. Aparece num card abaixo do título desta campanha para o doador copiar e doar pelo banco. Cada campanha pode ter a sua.</p>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
           <label className="block text-sm font-bold mb-1" htmlFor="goalAmount">
@@ -207,6 +229,9 @@ export function CampaignForm({ campaignId, initialData }: CampaignFormProps) {
         <input id="publishedAt" name="publishedAt" type="datetime-local" defaultValue={initialData?.publishedAt ?? ""} className="h-10 rounded-xl border border-emerald-950/15 px-3" />
       </div>
 
+      {success && (
+        <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{success}</p>
+      )}
       {serverError && (
         <div role="alert" className="p-3 rounded-lg bg-red-50 text-sm text-red-700">
           {serverError}

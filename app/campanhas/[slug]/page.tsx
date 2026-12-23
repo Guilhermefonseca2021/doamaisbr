@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { CampaignService } from "@/lib/services/campaign-service";
+import { PixKeyCard } from "@/components/pix-key-card";
 import { repositories } from "@/lib/repositories";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -42,6 +43,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
               )}
             </div>
             <h1 className="mt-8 text-4xl font-bold">{campaign.title}</h1>
+            {campaign.pixKey && <PixKeyCard pixKey={campaign.pixKey} />}
             <p className="mt-5 text-lg leading-8 text-[#60716b]">{campaign.description}</p>
             <h2 className="mt-10 text-2xl font-bold">Nossa história</h2>
             <div className="mt-4 leading-8 text-[#60716b] whitespace-pre-line">

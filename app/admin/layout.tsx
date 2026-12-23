@@ -98,7 +98,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             D
           </span>
           <span className={`text-xl font-bold tracking-tight ${!isExpanded ? "lg:hidden" : ""}`}>
-            Doe Mais
+            Movidos pela Fé
           </span>
         </div>
 

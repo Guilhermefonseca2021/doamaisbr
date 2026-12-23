@@ -34,14 +34,14 @@ export default function TermsPage() {
       <Header />
       <LegalDocument
         title="Termos de Uso"
-        subtitle="Doe Mais — Plataforma de Doações"
+        subtitle="Movidos pela Fé — Plataforma de Doações"
         sections={sections}
         lastUpdated="04 de dezembro de 2026"
       >
         <section id="apresentacao">
           <h2>1. Apresentação e identificação</h2>
           <p>
-            Estes Termos de Uso regulam o acesso e a utilização da plataforma <strong>“Doe Mais”</strong>, um ambiente digital destinado a conectar pessoas interessadas em realizar doações a campanhas de arrecadação publicadas na plataforma.
+            Estes Termos de Uso regulam o acesso e a utilização da plataforma <strong>“Movidos pela Fé”</strong>, um ambiente digital destinado a conectar pessoas interessadas em realizar doações a campanhas de arrecadação publicadas na plataforma.
           </p>
           <p>
             A entidade responsável pela operação da plataforma é:<br/>
@@ -69,7 +69,7 @@ export default function TermsPage() {
         <section id="definicoes">
           <h2>3. Definições</h2>
           <ul>
-            <li><strong>Plataforma:</strong> o site Doe Mais, incluindo todas as páginas, funcionalidades e recursos disponibilizados.</li>
+            <li><strong>Plataforma:</strong> o site Movidos pela Fé, incluindo todas as páginas, funcionalidades e recursos disponibilizados.</li>
             <li><strong>Usuário:</strong> qualquer pessoa que acesse ou utilize a plataforma.</li>
             <li><strong>Doador:</strong> o usuário que realiza uma doação para uma campanha.</li>
             <li><strong>Beneficiário:</strong> a entidade ou causa indicada como destinatária dos recursos de uma campanha.</li>
@@ -100,6 +100,7 @@ export default function TermsPage() {
           </p>
           <p>
             É proibido:
+          </p>
             <ul>
               <li>Informar identidade falsa;</li>
               <li>Usar dados de terceiros sem autorização;</li>
@@ -107,7 +108,6 @@ export default function TermsPage() {
               <li>Tentar manipular campanhas ou valores arrecadados;</li>
               <li>Utilizar a plataforma para atividades ilícitas.</li>
             </ul>
-          </p>
         </section>
 
         <section id="campanhas">
@@ -165,6 +165,7 @@ export default function TermsPage() {
           <h2>10. Cancelamentos, estornos e reembolsos</h2>
           <p>
             Solicitações de cancelamento, contestação e reembolso serão analisadas conforme:
+          </p>
             <ul>
               <li>A legislação aplicável;</li>
               <li>O meio de pagamento utilizado;</li>
@@ -172,7 +173,6 @@ export default function TermsPage() {
               <li>As regras do provedor financeiro;</li>
               <li>A existência de indícios de fraude ou erro.</li>
             </ul>
-          </p>
           <p>
             Esta página não estabelece renúncia genérica a direitos legais do doador. Cada caso será avaliado individualmente.
           </p>
@@ -208,13 +208,13 @@ export default function TermsPage() {
           <h2>13. Suspensão e encerramento</h2>
           <p>
             Uma conta, campanha ou funcionalidade poderá ser suspensa ou removida nas seguintes situações:
+          </p>
             <ul>
               <li>Suspeitas fundamentadas de fraude;</li>
               <li>Determinações legais ou judiciais;</li>
               <li>Violações destes Termos de Uso;</li>
               <li>Atividades que coloquem em risco a segurança da plataforma ou de seus usuários.</li>
             </ul>
-          </p>
           <p>
             Quando possível, será feita comunicação ao usuário, e registros necessários serão preservados conforme obrigações legais.
           </p>

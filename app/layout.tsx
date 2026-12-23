@@ -9,8 +9,8 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: {
-    default: "Doe Mais",
-    template: "%s | Doe Mais",
+    default: "Movidos pela Fé",
+    template: "%s | Movidos pela Fé",
   },
   description: "Plataforma brasileira de doações para apoiar causas reais.",
 };

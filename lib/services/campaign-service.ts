@@ -3,8 +3,8 @@ import type { CampaignRepository } from "@/lib/repositories/contracts";
 export class CampaignService {
   constructor(private readonly campaigns: CampaignRepository) {}
 
-  list() {
-    return this.campaigns.list();
+  list(options?: { limit?: number; offset?: number }) {
+    return this.campaigns.list(options);
   }
 
   listPublished() {

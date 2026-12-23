@@ -83,7 +83,7 @@ export function DeleteConfirmationDialog({
           onClick={(event) => {
             if (event.target === event.currentTarget) closeDialog();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-0 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-emerald-950/10 bg-white p-0 text-[#18332c] shadow-2xl backdrop:bg-black/60"
+          className="fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-emerald-950/10 bg-white p-0 text-[#18332c] shadow-2xl backdrop:bg-black/60"
         >
           <div className="p-6 sm:p-8">
             <div className="grid h-12 w-12 place-items-center rounded-full bg-red-50 text-xl font-bold text-red-700" aria-hidden="true">

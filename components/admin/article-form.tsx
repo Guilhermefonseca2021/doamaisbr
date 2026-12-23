@@ -13,10 +13,12 @@ type ArticleFormProps = {
 export function ArticleForm({ articleId, initialData }: ArticleFormProps) {
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   async function handleSubmit(formData: FormData) {
     setServerError(null);
+    setSuccess(null);
 
     let finalCoverImage = (formData.get("coverImage") as string) || undefined;
 
@@ -46,11 +48,15 @@ export function ArticleForm({ articleId, initialData }: ArticleFormProps) {
         const result = await updateArticle(articleId, input);
         if ("error" in result && result.error && "formErrors" in result.error) {
           setServerError(result.error.formErrors.join(" "));
+        } else {
+          setSuccess(input.status === "PUBLISHED" ? "Artigo publicada com sucesso!" : "Artigo salva como rascunho.");
         }
       } else {
         const result = await createArticle(input);
         if ("error" in result && result.error && "formErrors" in result.error) {
           setServerError(result.error.formErrors.join(" "));
+        } else {
+          setSuccess(input.status === "PUBLISHED" ? "Artigo publicada com sucesso!" : "Artigo salva como rascunho.");
         }
       }
     });
@@ -194,6 +200,9 @@ export function ArticleForm({ articleId, initialData }: ArticleFormProps) {
         <input id="publishedAt" name="publishedAt" type="datetime-local" defaultValue={initialData?.publishedAt ?? ""} className="h-10 rounded-xl border border-emerald-950/15 px-3" />
       </div>
 
+      {success && (
+        <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{success}</p>
+      )}
       {serverError && (
         <div role="alert" className="p-3 rounded-lg bg-red-50 text-sm text-red-700">
           {serverError}

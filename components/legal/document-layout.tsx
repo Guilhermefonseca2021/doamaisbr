@@ -18,7 +18,7 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
 
   return (
     <>
-      <main className="mx-auto min-h-[70vh] max-w-4xl px-6 py-16 lg:px-10">
+      <main className="mx-auto min-h-[70vh] max-w-3xl px-6 py-16 lg:px-10">
         <header className="mb-12">
           <h1 className="text-4xl font-bold text-[#18332c]">{title}</h1>
           {subtitle && <p className="mt-3 text-lg leading-8 text-[#60716b]">{subtitle}</p>}
@@ -57,7 +57,7 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
           </nav>
         )}
 
-        <article className="prose prose-lg max-w-none text-[#18332c] leading-relaxed">
+        <article className="prose max-w-none text-[#33463f]">
           {children}
         </article>
 
@@ -67,38 +67,57 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
       </main>
 
       <style jsx>{`
-        .prose h2 {
-          font-size: 1.25rem;
-          font-weight: 700;
-          color: #18332c;
-          margin-top: 1.75rem;
-          margin-bottom: 0.75rem;
-          padding-bottom: 0.25rem;
+        .prose section {
+          scroll-margin-top: 7rem;
+          padding: 1.75rem 0;
           border-bottom: 1px solid #e8ede7;
         }
-        .prose h3 {
-          font-size: 1rem;
-          font-weight: 600;
+        .prose section:first-child { padding-top: 0.5rem; }
+        .prose section:last-child { border-bottom: 0; }
+        .prose h2 {
+          font-size: 1.35rem;
+          line-height: 1.35;
+          font-weight: 800;
+          letter-spacing: -0.01em;
           color: #18332c;
-          margin-top: 1.5rem;
-          margin-bottom: 0.5rem;
+          margin: 0 0 1rem;
+        }
+        .prose h3 {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #18332c;
+          margin: 1.5rem 0 0.5rem;
         }
         .prose p {
-          margin-bottom: 1rem;
+          font-size: 1.02rem;
+          line-height: 1.85;
+          margin: 0 0 1.1rem;
+          text-align: justify;
+          hyphens: auto;
         }
         .prose ul, .prose ol {
-          margin-bottom: 1rem;
-          padding-left: 1.5rem;
+          margin: 0.25rem 0 1.25rem;
+          padding-left: 1.4rem;
         }
+        .prose ul { list-style: disc; }
+        .prose ol { list-style: decimal; }
         .prose li {
-          margin-bottom: 0.5rem;
+          font-size: 1.02rem;
+          line-height: 1.75;
+          margin-bottom: 0.45rem;
+          padding-left: 0.25rem;
         }
-        .prose strong {
-          color: #18332c;
-        }
+        .prose li::marker { color: #ef8e61; font-weight: 700; }
+        .prose strong { color: #18332c; font-weight: 700; }
         .prose a {
-          color: #18332c;
+          color: #047857;
+          font-weight: 600;
           text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        @media (max-width: 640px) {
+          .prose p, .prose li { font-size: 1rem; line-height: 1.8; }
+          .prose p { text-align: left; }
         }
       `}</style>
     </>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 
-export const metadata: Metadata = { title: "Sobre nós | Doe Mais" };
+export const metadata: Metadata = { title: "Sobre nós | Movidos pela Fé" };
 
 export default function AboutPage() {
   return (

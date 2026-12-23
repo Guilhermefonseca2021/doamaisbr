@@ -41,6 +41,7 @@ const campaigns: InMemoryCampaignRecord[] = [
     description: "Ajude a garantir alimentação, cuidados veterinários e acolhimento seguro.",
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
+    pixKey: null,
     goalAmount: 30000,
     grossRaisedAmount: 18750,
     status: "PUBLISHED",
@@ -56,6 +57,7 @@ const campaigns: InMemoryCampaignRecord[] = [
     description: "Materiais escolares e atividades educativas para crianças da região.",
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
+    pixKey: null,
     goalAmount: 20000,
     grossRaisedAmount: 8400,
     status: "PUBLISHED",
@@ -71,6 +73,7 @@ const campaigns: InMemoryCampaignRecord[] = [
     description: "Cestas básicas para famílias em situação temporária de vulnerabilidade.",
     content: "Conteúdo provisório da campanha.",
     coverImage: null,
+    pixKey: null,
     goalAmount: 25000,
     grossRaisedAmount: 16300,
     status: "PUBLISHED",
@@ -229,6 +232,7 @@ export class InMemoryCampaignRepository implements CampaignRepository {
   async create(input: CampaignCreateInput) {
     const campaign: InMemoryCampaignRecord = {
       ...input,
+      pixKey: input.pixKey ?? null,
       id: crypto.randomUUID(),
       grossRaisedAmount: 0,
       createdAt: new Date().toISOString(),

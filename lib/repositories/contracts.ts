@@ -50,8 +50,8 @@ export type DonationAdminSummary = {
 
 export type CampaignCreateInput = Omit<
   Campaign,
-  "id" | "netRaisedAmount" | "createdAt" | "updatedAt"
->;
+  "id" | "netRaisedAmount" | "createdAt" | "updatedAt" | "pixKey"
+> & { pixKey?: string | null };
 
 export type CampaignUpdateInput = Partial<CampaignCreateInput>;
 

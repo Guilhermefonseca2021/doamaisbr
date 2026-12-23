@@ -29,6 +29,7 @@ type CampaignRow = {
   description: string;
   content: string;
   cover_image: string | null;
+  pix_key: string | null;
   goal_amount: number;
   status: "DRAFT" | "PUBLISHED";
   featured: boolean;
@@ -112,6 +113,7 @@ function mapCampaign(row: CampaignRow, netRaisedAmount = 0): Campaign {
     description: row.description,
     content: row.content,
     coverImage: row.cover_image,
+    pixKey: row.pix_key ?? null,
     goalAmount: Number(row.goal_amount),
     netRaisedAmount,
     status: row.status,
@@ -273,6 +275,7 @@ export class SupabaseCampaignRepository implements CampaignRepository {
       description: input.description,
       content: input.content,
       cover_image: input.coverImage,
+      pix_key: input.pixKey ?? null,
       goal_amount: input.goalAmount,
       status: input.status,
       featured: input.featured,
@@ -288,6 +291,7 @@ export class SupabaseCampaignRepository implements CampaignRepository {
     if (input.description !== undefined) updates.description = input.description;
     if (input.content !== undefined) updates.content = input.content;
     if (input.coverImage !== undefined) updates.cover_image = input.coverImage;
+    if (input.pixKey !== undefined) updates.pix_key = input.pixKey;
     if (input.goalAmount !== undefined) updates.goal_amount = input.goalAmount;
     if (input.status !== undefined) updates.status = input.status;
     if (input.featured !== undefined) updates.featured = input.featured;

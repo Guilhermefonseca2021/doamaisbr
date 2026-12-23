@@ -1,0 +1,149 @@
+diff --git a/app/termos-de-uso/page.tsx b/app/termos-de-uso/page.tsx
+index 1d9e06d..05885e9 100644
+--- a/app/termos-de-uso/page.tsx
++++ b/app/termos-de-uso/page.tsx
+@@ -100,6 +100,7 @@ export default function TermsPage() {
+           </p>
+           <p>
+             É proibido:
++          </p>
+             <ul>
+               <li>Informar identidade falsa;</li>
+               <li>Usar dados de terceiros sem autorização;</li>
+@@ -107,7 +108,6 @@ export default function TermsPage() {
+               <li>Tentar manipular campanhas ou valores arrecadados;</li>
+               <li>Utilizar a plataforma para atividades ilícitas.</li>
+             </ul>
+-          </p>
+         </section>
+ 
+         <section id="campanhas">
+@@ -165,6 +165,7 @@ export default function TermsPage() {
+           <h2>10. Cancelamentos, estornos e reembolsos</h2>
+           <p>
+             Solicitações de cancelamento, contestação e reembolso serão analisadas conforme:
++          </p>
+             <ul>
+               <li>A legislação aplicável;</li>
+               <li>O meio de pagamento utilizado;</li>
+@@ -172,7 +173,6 @@ export default function TermsPage() {
+               <li>As regras do provedor financeiro;</li>
+               <li>A existência de indícios de fraude ou erro.</li>
+             </ul>
+-          </p>
+           <p>
+             Esta página não estabelece renúncia genérica a direitos legais do doador. Cada caso será avaliado individualmente.
+           </p>
+@@ -208,13 +208,13 @@ export default function TermsPage() {
+           <h2>13. Suspensão e encerramento</h2>
+           <p>
+             Uma conta, campanha ou funcionalidade poderá ser suspensa ou removida nas seguintes situações:
++          </p>
+             <ul>
+               <li>Suspeitas fundamentadas de fraude;</li>
+               <li>Determinações legais ou judiciais;</li>
+               <li>Violações destes Termos de Uso;</li>
+               <li>Atividades que coloquem em risco a segurança da plataforma ou de seus usuários.</li>
+             </ul>
+-          </p>
+           <p>
+             Quando possível, será feita comunicação ao usuário, e registros necessários serão preservados conforme obrigações legais.
+           </p>
+diff --git a/components/legal/document-layout.tsx b/components/legal/document-layout.tsx
+index 178e7c1..c446bb0 100644
+--- a/components/legal/document-layout.tsx
++++ b/components/legal/document-layout.tsx
+@@ -18,7 +18,7 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
+ 
+   return (
+     <>
+-      <main className="mx-auto min-h-[70vh] max-w-4xl px-6 py-16 lg:px-10">
++      <main className="mx-auto min-h-[70vh] max-w-3xl px-6 py-16 lg:px-10">
+         <header className="mb-12">
+           <h1 className="text-4xl font-bold text-[#18332c]">{title}</h1>
+           {subtitle && <p className="mt-3 text-lg leading-8 text-[#60716b]">{subtitle}</p>}
+@@ -57,7 +57,7 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
+           </nav>
+         )}
+ 
+-        <article className="prose prose-lg max-w-none text-[#18332c] leading-relaxed">
++        <article className="prose max-w-none text-[#33463f]">
+           {children}
+         </article>
+ 
+@@ -67,38 +67,57 @@ export function LegalDocument({ title, subtitle, sections, children, lastUpdated
+       </main>
+ 
+       <style jsx>{`
++        .prose section {
++          scroll-margin-top: 7rem;
++          padding: 1.75rem 0;
++          border-bottom: 1px solid #e8ede7;
++        }
++        .prose section:first-child { padding-top: 0.5rem; }
++        .prose section:last-child { border-bottom: 0; }
+         .prose h2 {
+-          font-size: 1.25rem;
+-          font-weight: 700;
++          font-size: 1.35rem;
++          line-height: 1.35;
++          font-weight: 800;
++          letter-spacing: -0.01em;
+           color: #18332c;
+-          margin-top: 1.75rem;
+-          margin-bottom: 0.75rem;
+-          padding-bottom: 0.25rem;
+-          border-bottom: 1px solid #e8ede7;
++          margin: 0 0 1rem;
+         }
+         .prose h3 {
+-          font-size: 1rem;
+-          font-weight: 600;
++          font-size: 1.05rem;
++          font-weight: 700;
+           color: #18332c;
+-          margin-top: 1.5rem;
+-          margin-bottom: 0.5rem;
++          margin: 1.5rem 0 0.5rem;
+         }
+         .prose p {
+-          margin-bottom: 1rem;
++          font-size: 1.02rem;
++          line-height: 1.85;
++          margin: 0 0 1.1rem;
++          text-align: justify;
++          hyphens: auto;
+         }
+         .prose ul, .prose ol {
+-          margin-bottom: 1rem;
+-          padding-left: 1.5rem;
++          margin: 0.25rem 0 1.25rem;
++          padding-left: 1.4rem;
+         }
++        .prose ul { list-style: disc; }
++        .prose ol { list-style: decimal; }
+         .prose li {
+-          margin-bottom: 0.5rem;
+-        }
+-        .prose strong {
+-          color: #18332c;
++          font-size: 1.02rem;
++          line-height: 1.75;
++          margin-bottom: 0.45rem;
++          padding-left: 0.25rem;
+         }
++        .prose li::marker { color: #ef8e61; font-weight: 700; }
++        .prose strong { color: #18332c; font-weight: 700; }
+         .prose a {
+-          color: #18332c;
++          color: #047857;
++          font-weight: 600;
+           text-decoration: underline;
++          text-underline-offset: 3px;
++        }
++        @media (max-width: 640px) {
++          .prose p, .prose li { font-size: 1rem; line-height: 1.8; }
++          .prose p { text-align: left; }
+         }
+       `}</style>
+     </>
